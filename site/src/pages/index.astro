@@ -9,7 +9,7 @@ const INSTALL = 'brew tap jharrilim/runt && brew install runt';
 // The demo: a Runtfile, and what running it prints. Each piece carries the
 // key of the command it belongs to, so hovering one side lights up the other.
 // The terminal output is copied from a real run of this Runtfile.
-type SourceLine = { kind: 'heading' | 'prose' | 'fence' | 'code' | 'gap'; text: string };
+type SourceLine = { kind: 'heading' | 'prose' | 'arg' | 'fence' | 'code' | 'gap'; text: string };
 
 const source: { key: string; lines: SourceLine[] }[] = [
   {
@@ -47,10 +47,12 @@ const source: { key: string; lines: SourceLine[] }[] = [
       { kind: 'gap', text: '' },
       { kind: 'prose', text: 'Fill the database with sample rows' },
       { kind: 'gap', text: '' },
-      { kind: 'fence', text: '```python' },
-      { kind: 'code', text: 'import sys' },
+      { kind: 'arg', text: '- `[rows: int = 10]`: how many to add' },
       { kind: 'gap', text: '' },
-      { kind: 'code', text: 'rows = int(sys.argv[1])' },
+      { kind: 'fence', text: '```python' },
+      { kind: 'code', text: 'import os' },
+      { kind: 'gap', text: '' },
+      { kind: 'code', text: 'rows = os.environ["runt_rows"]' },
       { kind: 'code', text: 'print(f"Seeded {rows} rows")' },
       { kind: 'fence', text: '```' },
     ],
@@ -70,11 +72,23 @@ const terminal: TermLine[] = [
   { kind: 'out', text: '  db     Work with the local database', key: 'db' },
   { kind: 'out', text: '  help   Print this message or the help of the given subcommand(s)' },
   { kind: 'gap', text: '' },
+  { kind: 'out', text: 'Options:' },
+  { kind: 'out', text: '  -h, --help     Print help' },
+  { kind: 'out', text: '  -V, --version  Print version' },
+  { kind: 'gap', text: '' },
   { kind: 'prompt', text: 'runt hello kitten', key: 'hello' },
   { kind: 'out', text: 'Hello, kitten!', key: 'hello' },
   { kind: 'gap', text: '' },
   { kind: 'prompt', text: 'runt db seed 50', key: 'seed' },
   { kind: 'out', text: 'Seeded 50 rows', key: 'seed' },
+  { kind: 'gap', text: '' },
+  { kind: 'prompt', text: 'runt db seed', key: 'seed' },
+  { kind: 'out', text: 'Seeded 10 rows', key: 'seed' },
+  { kind: 'gap', text: '' },
+  { kind: 'prompt', text: 'runt db seed lots', key: 'seed' },
+  { kind: 'out', text: "error: invalid value 'lots' for '[rows]': `lots` is not a whole number", key: 'seed' },
+  { kind: 'gap', text: '' },
+  { kind: 'out', text: "For more information, try '--help'.", key: 'seed' },
 ];
 
 const perBlock = `## Report
@@ -174,8 +188,8 @@ interpreters:
           <p class="glyph" aria-hidden="true">```</p>
           <h3>Code blocks run</h3>
           <p>
-            Bash, Python, JavaScript, Ruby and more out of the box. Arguments after the command name
-            go straight to your script.
+            Bash, Python, JavaScript, Ruby and more out of the box. Arguments go straight to your
+            script, or list them under the heading to have them named and checked.
           </p>
         </article>
       </div>
@@ -317,7 +331,8 @@ interpreters:
 
   .demo {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    /* The terminal gets the room: its lines are the long ones. */
+    grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
     gap: 1.5rem;
     /* Room above the terminal for the kitten. */
     margin-top: clamp(7rem, 13vw, 9.5rem);
@@ -381,6 +396,10 @@ interpreters:
 
   .paper .fence {
     color: var(--muted);
+  }
+
+  .paper .arg {
+    color: var(--accent);
   }
 
   .paper .code {
