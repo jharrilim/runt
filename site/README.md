@@ -14,6 +14,7 @@ Pushing a change under `site/` to `main` deploys it to GitHub Pages, through
 - `src/pages/index.astro` is the homepage.
 - `src/pages/docs/*.md` are the docs pages. Add a new one to `src/nav.ts` to put it in the sidebar.
 - `public/logo.svg` is the logo; `src/components/Kitten.astro` is the same kitten without its terminal.
+- `scripts/ansi-to-html.py` turns runt's coloured output into the `<pre class="terminal">` blocks the docs use for help output. Run runt with `CLICOLOR_FORCE=1` and pipe it in.
 - `public/install.sh` is the install script served at `/runt/install.sh`.
 - `public/og.png` is the image shown when a link to the site is shared. Its source is `og/og.html`.
 

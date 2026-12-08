@@ -65,22 +65,20 @@ Deploying v2 to prod
 
 And `runt deploy --help` now describes them:
 
-```text
-Ship the current branch.
+<pre class="terminal"><code>Ship the current branch.
 
-Usage: runt deploy [OPTIONS] <env> [count] [-- [ARGS]...]
+<span class="c-header">Usage:</span> <span class="c-literal">runt deploy</span> <span class="c-placeholder">[OPTIONS]</span> <span class="c-placeholder">&lt;env&gt;</span> <span class="c-placeholder">[count]</span> <span class="c-literal">[--</span> <span class="c-placeholder">[ARGS]...</span><span class="c-literal">]</span>
 
-Arguments:
-  <env>      where to deploy to
-  [count]    how many copies [default: 1]
-  [ARGS]...  Extra arguments passed to the script as they are
+<span class="c-header">Arguments:</span>
+  <span class="c-placeholder">&lt;env&gt;</span>      where to deploy to
+  <span class="c-placeholder">[count]</span>    how many copies [default: 1]
+  <span class="c-placeholder">[ARGS]...</span>  Extra arguments passed to the script as they are
 
-Options:
-      --tag <tag>        image tag to deploy [default: latest]
-      --region <region>  which region [possible values: us, eu]
-  -n, --dry-run          print what would happen
-  -h, --help             Print help
-```
+<span class="c-header">Options:</span>
+      <span class="c-literal">--tag</span> <span class="c-placeholder">&lt;tag&gt;</span>        image tag to deploy [default: latest]
+      <span class="c-literal">--region</span> <span class="c-placeholder">&lt;region&gt;</span>  which region [possible values: us, eu]
+  <span class="c-literal">-n</span>, <span class="c-literal">--dry-run</span>          print what would happen
+  <span class="c-literal">-h</span>, <span class="c-literal">--help</span>             Print help</code></pre>
 
 ### Reading the values
 

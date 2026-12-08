@@ -274,9 +274,10 @@ kbd {
   box-shadow: inset 0 0 0 2px var(--line);
 }
 
-/* ---------- code blocks (Shiki) ---------- */
+/* ---------- code blocks (Shiki) and terminal output ---------- */
 
-pre.astro-code {
+pre.astro-code,
+pre.terminal {
   background: var(--term) !important;
   color: var(--term-ink);
   padding: 1.1rem 1.25rem;
@@ -285,6 +286,36 @@ pre.astro-code {
   line-height: 1.6;
   font-size: 0.88rem;
   tab-size: 2;
+}
+
+/* The colours runt uses in a real terminal: yellow headings, green names,
+   cyan placeholders, a red error label. The markup comes from
+   scripts/ansi-to-html.py. */
+.c-header {
+  color: #f4c26b;
+  font-weight: 700;
+}
+
+.c-literal {
+  color: var(--green);
+  font-weight: 700;
+}
+
+.c-placeholder {
+  color: #7fd6e8;
+}
+
+.c-error {
+  color: #ff8a80;
+  font-weight: 700;
+}
+
+.c-invalid {
+  color: #f4c26b;
+}
+
+.c-valid {
+  color: var(--green);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -67,19 +67,17 @@ A command with no code block of its own is a group. Running it prints the comman
 runt containers
 ```
 
-```text
-Manage containers
+<pre class="terminal"><code>Manage containers
 
-Usage: runt containers <COMMAND>
+<span class="c-header">Usage:</span> <span class="c-literal">runt containers</span> <span class="c-placeholder">&lt;COMMAND&gt;</span>
 
-Commands:
-  ls        List all containers
-  stop-all  Stop every running container
-  help      Print this message or the help of the given subcommand(s)
+<span class="c-header">Commands:</span>
+  <span class="c-literal">ls</span>        List all containers
+  <span class="c-literal">stop-all</span>  Stop every running container
+  <span class="c-literal">help</span>      Print this message or the help of the given subcommand(s)
 
-Options:
-  -h, --help  Print help
-```
+<span class="c-header">Options:</span>
+  <span class="c-literal">-h</span>, <span class="c-literal">--help</span>  Print help</code></pre>
 
 Running `runt` with no command does the same for the whole file.
 

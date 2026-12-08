@@ -27,28 +27,24 @@ are not sure the build is green.
 
 In the list, only the summary appears:
 
-```text
-Commands:
-  deploy  Ship the current branch to production.
-```
+<pre class="terminal"><code><span class="c-header">Commands:</span>
+  <span class="c-literal">deploy</span>  Ship the current branch to production.</code></pre>
 
 And `runt deploy --help` shows the rest:
 
-```text
-Ship the current branch to production.
+<pre class="terminal"><code>Ship the current branch to production.
 
 Needs the VPN to be connected. Run runt deploy check first if you are not sure the build is green.
 
-Usage: runt deploy [ARGS]...
+<span class="c-header">Usage:</span> <span class="c-literal">runt deploy</span> <span class="c-placeholder">[ARGS]...</span>
 
-Arguments:
-  [ARGS]...
+<span class="c-header">Arguments:</span>
+  <span class="c-placeholder">[ARGS]...</span>
           Arguments passed to the script
 
-Options:
-  -h, --help
-          Print help (see a summary with '-h')
-```
+<span class="c-header">Options:</span>
+  <span class="c-literal">-h</span>, <span class="c-literal">--help</span>
+          Print help (see a summary with '-h')</code></pre>
 
 ## Formatting
 

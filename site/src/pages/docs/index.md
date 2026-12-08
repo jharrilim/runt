@@ -65,19 +65,17 @@ This works from any directory inside your project: runt looks upward for the nea
 
 The paragraph under the heading became the command's help text. Run `runt --help` to see it:
 
-```text
-Usage: runt [OPTIONS] <COMMAND>
+<pre class="terminal"><code><span class="c-header">Usage:</span> <span class="c-literal">runt</span> <span class="c-placeholder">[OPTIONS]</span> <span class="c-placeholder">&lt;COMMAND&gt;</span>
 
-Commands:
-  hello-world  Say hello to the world
-  help         Print this message or the help of the given subcommand(s)
+<span class="c-header">Commands:</span>
+  <span class="c-literal">hello-world</span>  Say hello to the world
+  <span class="c-literal">help</span>         Print this message or the help of the given subcommand(s)
 
-Options:
-      --file <PATH>          Use this Runtfile; must come first
-      --completions <SHELL>  Print completions for bash, zsh or fish
-  -h, --help                 Print help
-  -V, --version              Print version
-```
+<span class="c-header">Options:</span>
+      <span class="c-literal">--file</span> <span class="c-placeholder">&lt;PATH&gt;</span>          Use this Runtfile; must come first
+      <span class="c-literal">--completions</span> <span class="c-placeholder">&lt;SHELL&gt;</span>  Print completions for bash, zsh or fish
+  <span class="c-literal">-h</span>, <span class="c-literal">--help</span>                 Print help
+  <span class="c-literal">-V</span>, <span class="c-literal">--version</span>              Print version</code></pre>
 
 ## Pass an argument
 
