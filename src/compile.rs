@@ -1,50 +1,78 @@
 use crate::runtfile::{Command, Runtfile};
 use clap::{Arg, ArgMatches, Command as ClapCommand};
 
+/// The id of the positional that collects a script's arguments.
+const SCRIPT_ARGS: &str = "args";
+
 pub fn build_cli_from_runtfile(runtfile: &Runtfile) -> ClapCommand {
     let root_cmd = runtfile.root_command();
-    let mut cli = ClapCommand::new(root_cmd.name.clone()).about(root_cmd.description.clone());
-    cli = cli.name(root_cmd.name.clone());
-
-    for c in root_cmd.subcommands.iter() {
-        cli = cli.subcommand(build_command(runtfile, runtfile.command(*c)));
-    }
-    cli
+    // A Runtfile without a title still needs a name for its CLI.
+    let name = if root_cmd.name.is_empty() {
+        "runt"
+    } else {
+        root_cmd.name.as_str()
+    };
+    build_command(runtfile, root_cmd, name)
 }
 
-fn build_command(runtfile: &Runtfile, cmd: &Command) -> ClapCommand {
-    let mut subcommand = ClapCommand::new(cmd.name.clone()).about(cmd.description.clone());
-    if !cmd.code.is_empty() {
-        subcommand = subcommand
-            .arg(Arg::new("--").help("Arguments coming after this are passed to the script."));
+fn build_command(runtfile: &Runtfile, cmd: &Command, name: &str) -> ClapCommand {
+    let mut command = ClapCommand::new(name.to_string());
+
+    // The first paragraph is the summary shown in command lists and `-h`;
+    // `--help` shows the whole description.
+    if let Some(summary) = cmd.description.split("\n\n").next() {
+        command = command.about(summary.to_string());
+    }
+    if cmd.description.contains("\n\n") {
+        command = command.long_about(cmd.description.clone());
+    }
+
+    if cmd.code.is_empty() {
+        // Nothing to run here, so this is only a group: ask for a subcommand
+        // and show help when there isn't one.
+        command = command
+            .subcommand_required(true)
+            .arg_required_else_help(true);
+    } else {
+        command = command.arg(
+            Arg::new(SCRIPT_ARGS)
+                .value_name("ARGS")
+                .num_args(0..)
+                .trailing_var_arg(true)
+                .allow_hyphen_values(true)
+                .help("Arguments passed to the script"),
+        );
     }
 
     for subcommand_index in cmd.subcommands.iter() {
-        subcommand =
-            subcommand.subcommand(build_command(runtfile, runtfile.command(*subcommand_index)));
+        let subcommand = runtfile.command(*subcommand_index);
+        command = command.subcommand(build_command(runtfile, subcommand, &subcommand.name));
     }
-    subcommand
+    command
 }
 
-/// Finds the command the user asked for, and the argument to pass to it.
+/// Finds the command the user asked for, and the arguments to pass to it.
 ///
 /// The root command is the Runtfile itself (its title is the first heading),
 /// so the top-level matches belong to it whatever it is called.
-pub fn match_command(runtfile: &Runtfile, matches: &ArgMatches) -> (Command, Option<String>) {
+pub fn match_command(runtfile: &Runtfile, matches: &ArgMatches) -> (Command, Vec<String>) {
     resolve(runtfile, matches, runtfile.root_command())
 }
 
 /// `matches` are the matches for `cmd` itself. Descends into whichever
 /// subcommand was used, and stops at the deepest one.
-fn resolve(runtfile: &Runtfile, matches: &ArgMatches, cmd: &Command) -> (Command, Option<String>) {
+fn resolve(runtfile: &Runtfile, matches: &ArgMatches, cmd: &Command) -> (Command, Vec<String>) {
     for subcommand_index in cmd.subcommands.iter() {
         let subcommand = runtfile.command(*subcommand_index);
         if let Some(sub_matches) = matches.subcommand_matches(subcommand.name.as_str()) {
             return resolve(runtfile, sub_matches, subcommand);
         }
     }
-    (
-        cmd.clone(),
-        matches.try_get_one::<String>("--").ok().flatten().cloned(),
-    )
+    let args = matches
+        .try_get_many::<String>(SCRIPT_ARGS)
+        .ok()
+        .flatten()
+        .map(|args| args.cloned().collect())
+        .unwrap_or_default();
+    (cmd.clone(), args)
 }

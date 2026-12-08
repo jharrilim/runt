@@ -11,17 +11,12 @@ use crate::runtfile::extension;
 /// interpreter as its last argument, followed by any script arguments:
 ///
 /// ```text
-/// <interpreter...> <file> [args]
+/// <interpreter...> <file> [args...]
 /// ```
 ///
 /// Stdin, stdout and stderr are inherited, so the script can talk to the
 /// terminal directly.
-pub fn run(
-    interpreter: &[String],
-    lang: &str,
-    code: &str,
-    args: Option<String>,
-) -> Result<ExitStatus> {
+pub fn run(interpreter: &[String], lang: &str, code: &str, args: &[String]) -> Result<ExitStatus> {
     let (program, program_args) = interpreter
         .split_first()
         .context("The interpreter for this command is empty.")?;

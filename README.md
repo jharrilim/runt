@@ -16,17 +16,20 @@ brew install runt
 
 ## Usage
 
-To use runt, pass the name of a command to the runt command.
+To use runt, pass the name of a command to the runt command. Anything
+after the command name is passed to its script as arguments, including
+flags.
 
 ```bash
-runt [command]
+runt [command] [args...]
 ```
+
+Running `runt` on its own, or a command that only groups other commands,
+prints the list of commands available there. Add `--help` to any command
+to see its full description.
 
 ## Todo
 
-- Switch to typed recursive decent parsing to properly support different types of
-  in headers and paragraphs, such as text, links, and a combination thereof
-- Support other shells
 - Setup some syntax for declaring arguments, probably using lists
 
 ## Runtfile
@@ -113,6 +116,13 @@ subcommand:
 runt containers list-all
 ```
 
+### Description
+
+The paragraphs under a header describe the command. The first paragraph
+is the summary shown next to the command in lists; `--help` on the
+command shows all of them. Formatting such as links and emphasis is shown
+as plain text.
+
 ### Code
 
 The code for a command goes in a fenced code block. The first word after
@@ -128,10 +138,10 @@ the opening fence is the language, which decides how the block is run:
 | `perl`, `php`, `lua` | itself    |
 
 Runt saves the block to a temporary file and runs
-`<interpreter> <file> [argument]`, so the argument you pass on the command
-line is the script's first argument (`$1`, `sys.argv[1]`,
-`process.argv[2]`). The script's input, output and exit code are passed
-straight through.
+`<interpreter> <file> [args...]`, so the arguments you pass on the command
+line are the script's arguments (`$1`, `sys.argv[1]`, `process.argv[2]`,
+and so on). The script's input, output and exit code are passed straight
+through.
 
 #### Choosing a different interpreter
 

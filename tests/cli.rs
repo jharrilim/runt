@@ -196,3 +196,130 @@ fn the_title_is_not_a_command() {
     let run = runt(&one_command("bash", "echo hi").replace("# runt", "# Containers"), &["containers", "go"]);
     assert_eq!(run.status, 2, "{}", run.stdout);
 }
+
+#[test]
+fn all_arguments_are_passed_to_the_script() {
+    let run = runt(&one_command("bash", r#"printf '[%s]' "$@""#), &["go", "one", "two words", "three"]);
+    assert_eq!(run.stdout, "[one][two words][three]", "{}", run.stderr);
+}
+
+#[test]
+fn arguments_that_look_like_flags_are_passed_to_the_script() {
+    let code = r#"printf '[%s]' "$@""#;
+    let run = runt(&one_command("bash", code), &["go", "build", "--release", "-v"]);
+    assert_eq!(run.stdout, "[build][--release][-v]", "{}", run.stderr);
+
+    let run = runt(&one_command("bash", code), &["go", "--release", "x"]);
+    assert_eq!(run.stdout, "[--release][x]", "{}", run.stderr);
+
+    // Everything after `--` goes through, even `--help`.
+    let run = runt(&one_command("bash", code), &["go", "--", "--help"]);
+    assert_eq!(run.stdout, "[--help]", "{}", run.stderr);
+}
+
+#[test]
+fn help_for_a_command_still_works() {
+    let run = runt(&one_command("bash", "echo should not run"), &["go", "--help"]);
+    assert_eq!(run.status, 0);
+    assert!(run.stdout.contains("Usage: runt go [ARGS]..."), "{}", run.stdout);
+    assert!(!run.stdout.contains("should not run"));
+}
+
+#[test]
+fn no_arguments_is_fine() {
+    let run = runt(&one_command("bash", r#"echo "count: $#""#), &["go"]);
+    assert_eq!(run.stdout, "count: 0\n", "{}", run.stderr);
+}
+
+const GROUPS: &str = "# My Project\n\n## Containers\n\nManage containers\n\n### ls\n\nList them\n\n```bash\necho listing\n```\n";
+
+#[test]
+fn bare_runt_shows_help_instead_of_running_nothing() {
+    let run = runt(GROUPS, &[]);
+    assert_eq!(run.status, 2);
+    assert_eq!(run.stdout, "");
+    assert!(run.stderr.contains("Usage: runt <COMMAND>"), "{}", run.stderr);
+    assert!(run.stderr.contains("containers  Manage containers"), "{}", run.stderr);
+}
+
+#[test]
+fn a_group_shows_help_instead_of_running_nothing() {
+    let run = runt(GROUPS, &["containers"]);
+    assert_eq!(run.status, 2);
+    assert!(run.stderr.contains("Usage: runt containers <COMMAND>"), "{}", run.stderr);
+    assert!(run.stderr.contains("ls    List them"), "{}", run.stderr);
+}
+
+#[test]
+fn a_heading_with_no_code_or_subcommands_does_not_run() {
+    let run = runt("# runt\n\n## Empty\n\nNothing here yet\n", &["empty"]);
+    assert_eq!(run.status, 2);
+    assert!(run.stderr.contains("Nothing here yet"), "{}", run.stderr);
+}
+
+#[test]
+fn a_command_can_have_both_code_and_subcommands() {
+    let runtfile = "# runt\n\n## Build\n\n```bash\necho build $1\n```\n\n### Docs\n\n```bash\necho docs $1\n```\n";
+    assert_eq!(runt(runtfile, &["build"]).stdout, "build\n");
+    assert_eq!(runt(runtfile, &["build", "docs", "x"]).stdout, "docs x\n");
+    // Anything that isn't a subcommand is an argument.
+    assert_eq!(runt(runtfile, &["build", "fast"]).stdout, "build fast\n");
+}
+
+#[test]
+fn code_under_the_title_runs_for_bare_runt() {
+    let runtfile = "# runt\n\n```bash\necho root $1\n```\n\n## Other\n\n```bash\necho other\n```\n";
+    assert_eq!(runt(runtfile, &["x"]).stdout, "root x\n");
+    assert_eq!(runt(runtfile, &["other"]).stdout, "other\n");
+}
+
+#[test]
+fn a_runtfile_needs_no_title() {
+    let run = runt("## Go\n\n```bash\necho went\n```\n", &["go"]);
+    assert_eq!(run.stdout, "went\n", "{}", run.stderr);
+}
+
+const DESCRIBED: &str = "# runt\n\nTasks for *this* project.\n\n## Deploy\n\nShip it to\nproduction.\n\nNeeds a [VPN](https://example.com) and `kubectl`, **really**.\n\n```bash\ntrue\n```\n";
+
+#[test]
+fn command_list_shows_the_first_paragraph() {
+    let run = runt(DESCRIBED, &["--help"]);
+    assert!(run.stdout.starts_with("Tasks for this project.\n"), "{}", run.stdout);
+    assert!(run.stdout.contains("deploy  Ship it to production.\n"), "{}", run.stdout);
+    assert!(!run.stdout.contains("VPN"), "{}", run.stdout);
+}
+
+#[test]
+fn long_help_shows_the_whole_description_as_plain_text() {
+    let run = runt(DESCRIBED, &["deploy", "--help"]);
+    assert!(
+        run.stdout.starts_with("Ship it to production.\n\nNeeds a VPN and kubectl, really.\n"),
+        "{}",
+        run.stdout
+    );
+
+    let short = runt(DESCRIBED, &["deploy", "-h"]);
+    assert!(short.stdout.starts_with("Ship it to production.\n\nUsage"), "{}", short.stdout);
+}
+
+#[test]
+fn headings_can_be_formatted() {
+    let runtfile = "# runt\n\n## `Clean`  *All* [things](https://example.com)\n\n```bash\necho cleaned\n```\n";
+    let run = runt(runtfile, &["clean-all-things"]);
+    assert_eq!(run.stdout, "cleaned\n", "{}", run.stderr);
+}
+
+#[test]
+fn a_second_title_is_an_error() {
+    let run = runt("# runt\n\n## Go\n\n```bash\ntrue\n```\n\n# Another\n", &["go"]);
+    assert_eq!(run.status, 1);
+    assert!(run.stderr.contains("only have one `#` title"), "{}", run.stderr);
+    assert!(run.stderr.contains("# Another"), "{}", run.stderr);
+}
+
+#[test]
+fn a_skipped_heading_level_is_an_error() {
+    let run = runt("# runt\n\n## Go\n\n```bash\necho go\n```\n\n#### Deep\n\n```bash\necho deep\n```\n", &["go"]);
+    assert_eq!(run.status, 1);
+    assert!(run.stderr.contains("`#### Deep` skips a level"), "{}", run.stderr);
+}

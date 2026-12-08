@@ -7,7 +7,7 @@ use std::fs::File;
 use std::io::{self, Read};
 use std::process::ExitCode;
 
-use anyhow::Result;
+use anyhow::{bail, Result};
 
 use clap::Command as ClapCommand;
 
@@ -25,9 +25,12 @@ pub(crate) fn run(runtfile_source: Option<String>) -> Result<ExitCode> {
         let cli = build_cli_from_runtfile(&runtfile);
         let matches = cli.get_matches();
         let (cmd, args) = match_command(&runtfile, &matches);
+        if cmd.code.is_empty() {
+            bail!("The command `{}` has no code block to run.", cmd.name);
+        }
         let interpreter = runtfile.interpreter_for(&cmd)?;
         let lang = cmd.lang.as_deref().unwrap_or(DEFAULT_LANG);
-        let status = eval::run(&interpreter, lang, &cmd.code, args)?;
+        let status = eval::run(&interpreter, lang, &cmd.code, &args)?;
         // A script killed by a signal has no exit code; report it as a failure.
         let code = status.code().unwrap_or(1);
         Ok(ExitCode::from(u8::try_from(code).unwrap_or(1)))

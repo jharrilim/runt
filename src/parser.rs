@@ -30,42 +30,75 @@ pub fn parse(input: &str) -> Result<Runtfile> {
 
     let mut cmd_idx: Idx<Command> = root_cmd;
     let mut front_matter: Option<String> = None;
+    let mut has_title = false;
 
-    iter_nodes(root, &mut |node| match &node.data.borrow().value {
-        NodeValue::FrontMatter(source) => {
-            front_matter = Some(source.clone());
-        }
-        NodeValue::Text(text) => {
-            let cmd = runtfile.command_mut(cmd_idx);
-
-            if cmd.name.is_empty() {
-                cmd.name = text.replace(' ', "-").to_lowercase();
-            } else {
-                cmd.description = text.clone();
+    // Only top-level blocks matter: headings declare commands, and the
+    // paragraphs and code blocks after a heading belong to its command.
+    for node in root.children() {
+        match &node.data.borrow().value {
+            NodeValue::FrontMatter(source) => {
+                front_matter = Some(source.clone());
             }
-        }
-        NodeValue::Heading(heading) => {
-            if let Some(parent_index) = runtfile.find_parent(heading.level) {
-                let index = runtfile.add_command(new_command(heading.level));
-                let parent = runtfile.command_mut(parent_index);
-                parent.subcommands.push(index);
+            NodeValue::Heading(heading) => {
+                let title = text_of(node);
+                let title = title.trim();
+                let name = title
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join("-")
+                    .to_lowercase();
+
+                // The first top-level heading is the title of the Runtfile.
+                if heading.level == 1 {
+                    if has_title {
+                        bail!(
+                            "A Runtfile can only have one `#` title, but found a second: `# {title}`.\n\
+                             Use `##` or deeper for commands."
+                        );
+                    }
+                    has_title = true;
+                    runtfile.command_mut(root_cmd).name = name;
+                    cmd_idx = root_cmd;
+                    continue;
+                }
+
+                let Some(parent_index) = runtfile.find_parent(heading.level) else {
+                    let hashes = "#".repeat(heading.level as usize);
+                    let parent_hashes = "#".repeat(heading.level as usize - 1);
+                    bail!(
+                        "The heading `{hashes} {title}` skips a level: \
+                         there is no `{parent_hashes}` heading above it to nest it under."
+                    );
+                };
+                let mut command = new_command(heading.level);
+                command.name = name;
+                let index = runtfile.add_command(command);
+                runtfile.command_mut(parent_index).subcommands.push(index);
                 cmd_idx = index;
             }
-        }
-        NodeValue::CodeBlock(code) => {
-            let cmd = runtfile.command_mut(cmd_idx);
-            cmd.code = code.literal.clone();
+            NodeValue::Paragraph => {
+                let text = text_of(node);
+                let cmd = runtfile.command_mut(cmd_idx);
+                if !cmd.description.is_empty() {
+                    cmd.description.push_str("\n\n");
+                }
+                cmd.description.push_str(text.trim());
+            }
+            NodeValue::CodeBlock(code) => {
+                let cmd = runtfile.command_mut(cmd_idx);
+                cmd.code = code.literal.clone();
 
-            // The first word of the info string is the language, which is
-            // also what GitHub highlights by. Anything after it names the
-            // interpreter to run this block with.
-            let mut words = code.info.split_whitespace();
-            cmd.lang = words.next().map(canonical_lang);
-            let interpreter: Vec<String> = words.map(String::from).collect();
-            cmd.interpreter = (!interpreter.is_empty()).then_some(interpreter);
+                // The first word of the info string is the language, which is
+                // also what GitHub highlights by. Anything after it names the
+                // interpreter to run this block with.
+                let mut words = code.info.split_whitespace();
+                cmd.lang = words.next().map(canonical_lang);
+                let interpreter: Vec<String> = words.map(String::from).collect();
+                cmd.interpreter = (!interpreter.is_empty()).then_some(interpreter);
+            }
+            _ => (),
         }
-        _ => (),
-    });
+    }
 
     if let Some(front_matter) = front_matter {
         runtfile.interpreters = parse_front_matter(&front_matter)?;
@@ -131,12 +164,21 @@ fn parse_front_matter(source: &str) -> Result<HashMap<String, Vec<String>>> {
     Ok(interpreters)
 }
 
-fn iter_nodes<'a, F>(node: &'a AstNode<'a>, f: &mut F)
-where
-    F: FnMut(&'a AstNode<'a>),
-{
-    f(node);
-    for c in node.children() {
-        iter_nodes(c, f);
+/// The plain text of a heading or paragraph, with any formatting (links,
+/// emphasis, inline code) reduced to the words inside it.
+fn text_of<'a>(node: &'a AstNode<'a>) -> String {
+    let mut text = String::new();
+    collect_text(node, &mut text);
+    text
+}
+
+fn collect_text<'a>(node: &'a AstNode<'a>, text: &mut String) {
+    for child in node.children() {
+        match &child.data.borrow().value {
+            NodeValue::Text(literal) => text.push_str(literal),
+            NodeValue::Code(code) => text.push_str(&code.literal),
+            NodeValue::SoftBreak | NodeValue::LineBreak => text.push(' '),
+            _ => collect_text(child, text),
+        }
     }
 }
