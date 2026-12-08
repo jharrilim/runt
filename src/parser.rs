@@ -8,7 +8,7 @@ use yaml_rust2::{Yaml, YamlLoader};
 
 use crate::args::{check_together, parse_declaration};
 use crate::compile::{COMPLETIONS_OPTION, FILE_OPTION};
-use crate::runtfile::{canonical_lang, Command, Runtfile};
+use crate::runtfile::{canonical_lang, Block, Command, Runtfile};
 
 const FRONT_MATTER_DELIMITER: &str = "---";
 
@@ -87,16 +87,22 @@ pub fn parse(input: &str) -> Result<Runtfile> {
                 cmd.description.push_str(text.trim());
             }
             NodeValue::CodeBlock(code) => {
-                let cmd = runtfile.command_mut(cmd_idx);
-                cmd.code = code.literal.clone();
+                // An empty block has nothing to run.
+                if code.literal.trim().is_empty() {
+                    continue;
+                }
 
                 // The first word of the info string is the language, which is
                 // also what GitHub highlights by. Anything after it names the
                 // interpreter to run this block with.
                 let mut words = code.info.split_whitespace();
-                cmd.lang = words.next().map(canonical_lang);
+                let lang = words.next().map(canonical_lang);
                 let interpreter: Vec<String> = words.map(String::from).collect();
-                cmd.interpreter = (!interpreter.is_empty()).then_some(interpreter);
+                runtfile.command_mut(cmd_idx).blocks.push(Block {
+                    lang,
+                    interpreter: (!interpreter.is_empty()).then_some(interpreter),
+                    code: code.literal.to_string(),
+                });
             }
             NodeValue::List(_) => {
                 for item in node.children() {
@@ -137,7 +143,7 @@ pub fn parse(input: &str) -> Result<Runtfile> {
         }
         check_together(&cmd.args)
             .map_err(|reason| anyhow!("In the arguments of `{}`: {reason}.", display_name(cmd)))?;
-        if cmd.code.is_empty() {
+        if !cmd.has_code() {
             bail!(
                 "`{}` declares arguments but has no code block to pass them to.",
                 display_name(cmd)
@@ -156,9 +162,7 @@ fn new_command(level: u8) -> Command {
     Command {
         name: String::new(),
         description: String::new(),
-        lang: None,
-        interpreter: None,
-        code: String::new(),
+        blocks: vec![],
         args: vec![],
         level,
         subcommands: vec![],

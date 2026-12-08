@@ -186,6 +186,9 @@ the opening fence is the language, which decides how the block is run:
 | `ruby`, `rb`         | `ruby`    |
 | `perl`, `php`, `lua` | itself    |
 
+A command can have several code blocks. They run in order, each can be in
+a different language, and a failing block stops the rest.
+
 Runt saves the block to a temporary file and runs
 `<interpreter> <file> [args...]`, so the arguments you pass on the command
 line are the script's arguments (`$1`, `sys.argv[1]`, `process.argv[2]`,

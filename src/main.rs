@@ -3,10 +3,10 @@ use runt::compile::{
     FILE_OPTION,
 };
 use runt::completions::{self, COMPLETE_COMMAND, SHELLS};
-use runt::eval;
+use runt::eval::{self, SpawnFailure};
 use runt::locate::{self, Location};
 use runt::parser::parse;
-use runt::runtfile::{ABOUT, DEFAULT_LANG, VERSION};
+use runt::runtfile::{ABOUT, VERSION};
 
 use std::env;
 use std::fs;
@@ -26,8 +26,17 @@ fn main() -> ExitCode {
             // terminal or NO_COLOR is set.
             let style = styles();
             let label = style.get_error();
-            anstream::eprintln!("{label}error:{label:#} {error:#}");
-            ExitCode::FAILURE
+            anstream::eprintln!("{label}error:{label:#} {error}");
+            for cause in error.chain().skip(1) {
+                anstream::eprintln!("  caused by: {cause}");
+            }
+            // An interpreter that can't be started is reported the way a
+            // shell would; everything else is a plain failure.
+            let code = error
+                .chain()
+                .find_map(|cause| cause.downcast_ref::<SpawnFailure>())
+                .map_or(1, SpawnFailure::exit_code);
+            ExitCode::from(code)
         }
     }
 }
@@ -81,7 +90,7 @@ fn leading_option(args: &mut Vec<String>, name: &str) -> Result<Option<String>> 
 
 fn run(location: &Location, args: Vec<String>) -> Result<ExitCode> {
     let source = fs::read_to_string(&location.file)
-        .with_context(|| format!("Couldn't read `{}`.", location.file.display()))?;
+        .with_context(|| format!("Couldn't read the Runtfile `{}`", location.file.display()))?;
     let runtfile = parse(&source)?;
     let cli = build_cli_from_runtfile(&runtfile);
     let matches = cli.get_matches_from(std::iter::once("runt".to_string()).chain(args));
@@ -97,16 +106,50 @@ fn run(location: &Location, args: Vec<String>) -> Result<ExitCode> {
 
     let invocation = match_command(&runtfile, &matches);
     let cmd = &invocation.command;
-    if cmd.code.is_empty() {
-        bail!("The command `{}` has no code block to run.", cmd.name);
+    if !cmd.has_code() {
+        bail!("The command `{}` has no code block to run", cmd.name);
     }
-    let interpreter = runtfile.interpreter_for(cmd)?;
-    let lang = cmd.lang.as_deref().unwrap_or(DEFAULT_LANG);
-    let status = eval::run(&interpreter, lang, &cmd.code, &invocation, location)?;
-    // A script killed by a signal has no exit code; report it as a failure.
-    let code = status.code().unwrap_or(1);
-    Ok(ExitCode::from(u8::try_from(code).unwrap_or(1)))
+
+    // Work out how to run every block before running any of them, so an
+    // unknown language is reported before the first block has had effects.
+    let mut steps = vec![];
+    for block in &cmd.blocks {
+        steps.push((runtfile.interpreter_for(cmd, block)?, block));
+    }
+
+    // Ctrl-C reaches the script as well as runt. Staying alive until the
+    // script has dealt with it lets runt report how it ended and clean up.
+    stay_alive_on_interrupt();
+
+    // Blocks run in order, stopping at the first one that fails.
+    for (interpreter, block) in steps {
+        let status = eval::run(&interpreter, block.language(), &block.code, &invocation, location)?;
+        let code = eval::exit_code(status);
+        if code != 0 {
+            return Ok(ExitCode::from(code));
+        }
+    }
+    Ok(ExitCode::SUCCESS)
 }
+
+/// Makes runt outlive Ctrl-C instead of dying alongside the script.
+///
+/// This installs a handler that does nothing, rather than ignoring the
+/// signal: an ignored signal stays ignored in the script runt starts, which
+/// must still be interruptible, while a handler is reset when it starts.
+#[cfg(unix)]
+fn stay_alive_on_interrupt() {
+    extern "C" fn do_nothing(_signal: libc::c_int) {}
+    let handler = do_nothing as extern "C" fn(libc::c_int) as libc::sighandler_t;
+    // SAFETY: the handler is a plain function that touches no state, which
+    // is always safe to run from a signal.
+    unsafe {
+        libc::signal(libc::SIGINT, handler);
+    }
+}
+
+#[cfg(not(unix))]
+fn stay_alive_on_interrupt() {}
 
 /// The command line runt has when there is no Runtfile to add commands.
 fn bare_cli() -> ClapCommand {
@@ -122,26 +165,30 @@ fn bare_cli() -> ClapCommand {
 
 fn without_a_runtfile(args: Vec<String>) -> Result<ExitCode> {
     let mut cli = bare_cli();
-    // `runt --version` and `runt --help` work anywhere, and so does bare
-    // `runt`. Asking for a command is an error: there are none to run.
     let asked = args.join(" ");
-    if let Err(error) = cli
+    match cli
         .clone()
         .try_get_matches_from(std::iter::once("runt".to_string()).chain(args))
     {
-        match error.kind() {
-            ErrorKind::DisplayVersion => error.exit(),
-            ErrorKind::DisplayHelp => {}
+        // Bare `runt`. A command is needed and there are none, so this is
+        // the same outcome as leaving the command off when there is a
+        // Runtfile: help on stderr and a usage-error status.
+        Ok(_) => {
+            anstream::eprintln!("{}", cli.render_help().ansi());
+            Ok(ExitCode::from(2))
+        }
+        Err(error) => match error.kind() {
+            // `--help` and `--version` work anywhere.
+            ErrorKind::DisplayVersion | ErrorKind::DisplayHelp => error.exit(),
+            // Asking for a command is an error: there are none to run.
             _ => bail!(
                 "A Runtfile wasn't detected in this directory or any above it, \
                  so `runt {asked}` has nothing to run.\n\
                  runt looks for a file named `Runtfile` or `Runtfile.md`, \
                  or takes one with `runt --file <PATH>`."
             ),
-        }
+        },
     }
-    cli.print_help()?;
-    Ok(ExitCode::SUCCESS)
 }
 
 fn print_completions(shell: &str) -> Result<ExitCode> {
@@ -222,7 +269,7 @@ mod tests {
         let command = runtfile.find_command_by_name("rain");
         assert!(command.is_some());
         let command = command.unwrap();
-        assert_eq!(command.lang.as_deref(), Some("sh"));
+        assert_eq!(command.blocks[0].lang.as_deref(), Some("sh"));
 
         // Test that we generate the correct CLI
         let cli = compile::build_cli_from_runtfile(&runtfile);

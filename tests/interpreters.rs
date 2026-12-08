@@ -5,7 +5,7 @@ use runt::runtfile::Runtfile;
 
 fn interpreter(runtfile: &Runtfile, command: &str) -> Vec<String> {
     let command = runtfile.find_command_by_name(command).unwrap();
-    runtfile.interpreter_for(command).unwrap()
+    runtfile.interpreter_for(command, &command.blocks[0]).unwrap()
 }
 
 fn runtfile_with_block(info: &str) -> Runtfile {
@@ -34,7 +34,7 @@ fn built_in_defaults() {
 fn untagged_block_defaults_to_bash() {
     let runtfile = runtfile_with_block("");
     let command = runtfile.find_command_by_name("go").unwrap();
-    assert_eq!(command.lang, None);
+    assert_eq!(command.blocks[0].lang, None);
     assert_eq!(interpreter(&runtfile, "go"), ["bash"]);
 }
 
@@ -42,7 +42,7 @@ fn untagged_block_defaults_to_bash() {
 fn info_string_names_the_interpreter() {
     let runtfile = runtfile_with_block("python uv run python");
     let command = runtfile.find_command_by_name("go").unwrap();
-    assert_eq!(command.lang.as_deref(), Some("python"));
+    assert_eq!(command.blocks[0].lang.as_deref(), Some("python"));
     assert_eq!(interpreter(&runtfile, "go"), ["uv", "run", "python"]);
 }
 
@@ -100,7 +100,7 @@ fn unknown_language_is_an_error_only_when_resolved() {
     // Parsing succeeds, so the rest of the Runtfile stays usable.
     let runtfile = runtfile_with_block("brainfuck");
     let command = runtfile.find_command_by_name("go").unwrap();
-    let error = runtfile.interpreter_for(command).unwrap_err().to_string();
+    let error = runtfile.interpreter_for(command, &command.blocks[0]).unwrap_err().to_string();
     assert!(error.contains("No interpreter is known for `brainfuck`"), "{error}");
 }
 

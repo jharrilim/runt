@@ -404,6 +404,7 @@ dependencies = [
  "comrak",
  "dedent-macro",
  "la-arena",
+ "libc",
  "tempfile",
  "yaml-rust2",
 ]

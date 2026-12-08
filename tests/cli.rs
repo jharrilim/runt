@@ -146,8 +146,10 @@ fn unknown_language_fails_with_guidance() {
 #[test]
 fn missing_interpreter_fails_with_its_name() {
     let run = runt(&one_command("python runt-test-no-such-program --flag", "pass"), &["go"]);
-    assert_eq!(run.status, 1);
-    assert!(run.stderr.contains("Couldn't run `runt-test-no-such-program --flag`"), "{}", run.stderr);
+    // 127 is what a shell reports for a command it can't find.
+    assert_eq!(run.status, 127);
+    assert!(run.stderr.contains("Couldn't run `runt-test-no-such-program --flag`. Is it installed?"), "{}", run.stderr);
+    assert!(run.stderr.contains("caused by: "), "{}", run.stderr);
 }
 
 #[test]
@@ -365,12 +367,24 @@ fn runt_without_a_runtfile(args: &[&str]) -> Run {
 }
 
 #[test]
-fn no_runtfile_shows_help_with_a_warning() {
-    for args in [&[][..], &["--help"][..], &["-h"][..]] {
+fn help_and_version_work_without_a_runtfile() {
+    for args in [&["--help"][..], &["-h"][..]] {
         let run = runt_without_a_runtfile(args);
         assert_eq!(run.status, 0, "{args:?}: {}", run.stderr);
         assert!(run.stdout.contains("A Runtfile wasn't detected"), "{args:?}: {}", run.stdout);
     }
+}
+
+#[test]
+fn bare_runt_without_a_runtfile_is_a_usage_error_like_with_one() {
+    let without = runt_without_a_runtfile(&[]);
+    assert_eq!(without.status, 2);
+    assert_eq!(without.stdout, "");
+    assert!(without.stderr.contains("A Runtfile wasn't detected"), "{}", without.stderr);
+    assert!(without.stderr.contains("Usage: runt"), "{}", without.stderr);
+
+    let with = runt(GROUPS, &[]);
+    assert_eq!(with.status, without.status);
 }
 
 #[test]
@@ -593,4 +607,146 @@ fn a_scripts_own_output_is_never_touched() {
         let run = runt_with_env(&runtfile, &["go"], env);
         assert_eq!(run.stdout, "\u{1b}[31mred\u{1b}[0m\n");
     }
+}
+
+// ---- several code blocks ----
+
+#[test]
+fn several_code_blocks_run_in_order() {
+    let runtfile = "# runt\n\n## Go\n\n```bash\necho one $1\n```\n\nSome prose between them.\n\n```sh\necho two $1\n```\n\n```bash\necho three $1\n```\n";
+    let run = runt(runtfile, &["go", "x"]);
+    assert_eq!(run.status, 0, "{}", run.stderr);
+    assert_eq!(run.stdout, "one x\ntwo x\nthree x\n");
+}
+
+#[test]
+fn code_blocks_can_be_in_different_languages() {
+    if !installed("python3") {
+        eprintln!("skipped: python3 is not installed");
+        return;
+    }
+    let runtfile = "# runt\n\n## Go\n\n- `name`: who\n\n```bash\necho \"bash $runt_name\"\n```\n\n```python\nimport os\nprint('python', os.environ['runt_name'])\n```\n";
+    let run = runt(runtfile, &["go", "ada"]);
+    assert_eq!(run.stdout, "bash ada\npython ada\n", "{}", run.stderr);
+}
+
+#[test]
+fn a_failing_block_stops_the_rest_and_sets_the_status() {
+    let runtfile = "# runt\n\n## Go\n\n```bash\necho one\n```\n\n```bash\necho two; exit 4\n```\n\n```bash\necho three\n```\n";
+    let run = runt(runtfile, &["go"]);
+    assert_eq!(run.status, 4);
+    assert_eq!(run.stdout, "one\ntwo\n");
+}
+
+#[test]
+fn an_unknown_language_in_a_later_block_stops_anything_from_running() {
+    let runtfile = "# runt\n\n## Go\n\n```bash\necho one\n```\n\n```brainfuck\n+++\n```\n";
+    let run = runt(runtfile, &["go"]);
+    assert_eq!(run.status, 1);
+    assert_eq!(run.stdout, "", "the first block ran");
+    assert!(run.stderr.contains("No interpreter is known for `brainfuck`"), "{}", run.stderr);
+}
+
+#[test]
+fn an_empty_code_block_is_not_code() {
+    // Only an empty block: the command is a group, as if it had none.
+    let run = runt("# runt\n\n## Go\n\nNothing yet\n\n```bash\n```\n", &["go"]);
+    assert_eq!(run.status, 2);
+
+    // Beside a real block, it is skipped.
+    let run = runt("# runt\n\n## Go\n\n```bash\n\n```\n\n```bash\necho ran\n```\n", &["go"]);
+    assert_eq!(run.stdout, "ran\n", "{}", run.stderr);
+}
+
+// ---- exit statuses ----
+
+#[cfg(unix)]
+#[test]
+fn a_script_ended_by_a_signal_reports_128_plus_the_signal() {
+    for (signal, expected) in [("TERM", 143), ("INT", 130), ("KILL", 137)] {
+        let run = runt(&one_command("bash", &format!("kill -{signal} $$; sleep 5")), &["go"]);
+        assert_eq!(run.status, expected, "{signal}: {}", run.stderr);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn runt_outlives_an_interrupt_to_report_it_and_clean_up() {
+    // Ctrl-C goes to runt and the script together. The script prints where
+    // it lives, then both are interrupted: runt first.
+    let code = r#"echo "$0"; kill -INT $PPID; sleep 0.3; kill -INT $$; sleep 5"#;
+    let run = runt(&one_command("bash", code), &["go"]);
+    assert_eq!(run.status, 130, "{}", run.stderr);
+
+    let script = run.stdout.trim();
+    assert!(script.contains("runt-"), "{script}");
+    assert!(!Path::new(script).exists(), "left behind: {script}");
+}
+
+#[cfg(unix)]
+#[test]
+fn an_interpreter_that_is_not_executable_reports_126() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let not_a_program = dir.path().join("not-a-program");
+    fs::write(&not_a_program, "just text").unwrap();
+    fs::set_permissions(&not_a_program, fs::Permissions::from_mode(0o644)).unwrap();
+    fs::write(
+        dir.path().join("Runtfile"),
+        format!("---\ninterpreters:\n  python: [\"{}\"]\n---\n\n# runt\n\n## Go\n\n```python\npass\n```\n", not_a_program.display()),
+    )
+    .unwrap();
+
+    let run: Run = Command::new(env!("CARGO_BIN_EXE_runt"))
+        .arg("go")
+        .current_dir(dir.path())
+        .output()
+        .unwrap()
+        .into();
+    assert_eq!(run.status, 126, "{}", run.stderr);
+    assert!(run.stderr.contains("It isn't executable."), "{}", run.stderr);
+}
+
+// ---- a Runtfile that can't be read ----
+
+fn runt_in_dir(dir: &Path, args: &[&str]) -> Run {
+    Command::new(env!("CARGO_BIN_EXE_runt"))
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .unwrap()
+        .into()
+}
+
+#[test]
+fn a_runtfile_that_is_not_text_is_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("Runtfile"), [0xff, 0xfe, 0x00, 0x41]).unwrap();
+
+    let run = runt_in_dir(dir.path(), &["go"]);
+    assert_eq!(run.status, 1);
+    assert!(run.stderr.contains("error: Couldn't read the Runtfile"), "{}", run.stderr);
+    assert!(run.stderr.contains("caused by: "), "{}", run.stderr);
+    assert!(run.stderr.contains("UTF-8"), "{}", run.stderr);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_runtfile_without_read_permission_is_reported() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("Runtfile");
+    fs::write(&file, one_command("bash", "true")).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read(&file).is_ok() {
+        eprintln!("skipped: running as a user that can read anything");
+        return;
+    }
+
+    let run = runt_in_dir(dir.path(), &["go"]);
+    assert_eq!(run.status, 1);
+    assert!(run.stderr.contains("Couldn't read the Runtfile"), "{}", run.stderr);
+    assert!(run.stderr.contains("ermission denied"), "{}", run.stderr);
 }

@@ -20,7 +20,7 @@ impl Location {
     fn new(file: PathBuf) -> Result<Location> {
         let file = file
             .canonicalize()
-            .with_context(|| format!("Couldn't read `{}`.", file.display()))?;
+            .with_context(|| format!("Couldn't read the Runtfile `{}`", file.display()))?;
         let dir = file
             .parent()
             .map(Path::to_path_buf)

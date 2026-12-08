@@ -81,6 +81,19 @@ us      eu
 
 Zsh and fish also show each command's summary beside its name. Where runt has nothing to suggest, such as an argument with no choices, your shell completes file names as usual.
 
+## Exit status
+
+runt exits with whatever your script exits with, so it can be used in other scripts and in CI. The statuses that come from runt itself follow what a shell would report:
+
+| Status         | Meaning                                                                 |
+| -------------- | ----------------------------------------------------------------------- |
+| the script's   | The command ran. This is its own exit status.                           |
+| `1`            | runt couldn't go ahead: no Runtfile, or one it couldn't read or parse.  |
+| `2`            | The command line was wrong, or a command was needed and none was given. |
+| `126`          | The interpreter for a code block isn't executable.                      |
+| `127`          | The interpreter for a code block isn't installed.                       |
+| `128 + signal` | A signal ended the script. Ctrl-C gives `130`.                          |
+
 ## Colour
 
 Help and error messages are coloured when runt is writing to a terminal, and plain when its output is piped or redirected. Set the `NO_COLOR` environment variable to turn colour off everywhere, or `CLICOLOR_FORCE=1` to keep it on when piping.

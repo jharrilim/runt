@@ -89,7 +89,7 @@ fn build_command(runtfile: &Runtfile, cmd: &Command, name: &str) -> ClapCommand 
         command = command.long_about(cmd.description.clone());
     }
 
-    if cmd.code.is_empty() {
+    if !cmd.has_code() {
         // Nothing to run here, so this is only a group: ask for a subcommand
         // and show help when there isn't one.
         command = command

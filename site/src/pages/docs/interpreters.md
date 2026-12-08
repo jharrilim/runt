@@ -29,6 +29,27 @@ print(len(os.listdir(".")))
 ```
 ````
 
+## Several blocks
+
+A command can have more than one code block. They run in the order they appear, and each can be in a different language. All of them get the same arguments.
+
+````md
+## Release
+
+Build, then publish
+
+```bash
+cargo build --release
+```
+
+```python
+import publish
+publish.upload("target/release")
+```
+````
+
+If a block fails, the ones after it don't run, and the command exits with that block's status. Prose between the blocks is part of the description as usual.
+
 ## How a block is run
 
 runt saves the block to a temporary file and runs:

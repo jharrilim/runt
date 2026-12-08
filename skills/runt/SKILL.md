@@ -17,7 +17,7 @@ Prefer the project's runt commands over re-deriving the underlying shell command
 
 Things to expect:
 
-- The command's stdin, stdout, stderr and exit code are passed straight through. A failing script makes `runt` fail with the same exit code.
+- The command's stdin, stdout, stderr and exit code are passed straight through. A failing script makes `runt` fail with the same exit code. runt's own statuses follow shell conventions: 1 for a missing or unreadable Runtfile, 2 for a usage error, 127 when a block's interpreter isn't installed, and 128 plus the signal number when a signal ended the script.
 - A command with no code block is a group. Running it prints its subcommands and exits with status 2.
 - Scripts run in the directory the Runtfile is in, wherever `runt` was called from. `$RUNT_INVOCATION_DIR` holds the directory it was called from, and `$RUNT_FILE` the Runtfile's path.
 
@@ -68,7 +68,7 @@ This gives `runt test`, `runt db seed 50`, and help for all of them.
 - **Commands.** Every other heading declares a command. Its name is the heading text lowercased with spaces turned into hyphens, so `## List All` is `runt list-all`.
 - **Nesting.** A heading one level deeper than the one above it is a subcommand of it. Do not skip a level (`####` directly under `##` is an error).
 - **Descriptions.** Paragraphs under a heading are its help. The first paragraph is the one-line summary shown in command lists; `--help` on the command shows them all. Formatting is flattened to plain text. Tables and block quotes are ignored, and so are lists apart from argument declarations, so keep anything that must appear in help in a paragraph.
-- **Code.** One fenced code block per command. If a command has several, only the last one runs.
+- **Code.** One or more fenced code blocks per command. Several blocks run in order, each can be in a different language, and a failing block stops the rest.
 - **Arguments.** With nothing declared, everything after the command name goes to the script: `"$@"` and `$1` in Bash, `sys.argv[1:]` in Python, `process.argv.slice(2)` in JavaScript, `ARGV` in Ruby. Flags are passed through too, except `--help` or `-h` straight after the command name; use `runt <command> -- --help` to send those to the script.
 
 ### Declaring arguments

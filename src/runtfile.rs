@@ -13,22 +13,44 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The language assumed for a code block that has no info string.
 pub const DEFAULT_LANG: &str = "bash";
 
+/// One fenced code block of a command.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Block {
+    /// The language tag (the first word of the info string), in canonical
+    /// form. `None` when the block has no tag.
+    pub lang: Option<String>,
+    /// An interpreter given in the info string after the language tag.
+    /// Takes precedence over everything else.
+    pub interpreter: Option<Vec<String>>,
+    pub code: String,
+}
+
+impl Block {
+    /// The language used to pick an interpreter and a file extension.
+    pub fn language(&self) -> &str {
+        self.lang.as_deref().unwrap_or(DEFAULT_LANG)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Command {
     pub name: String,
     pub description: String,
-    /// The language tag of the code block (the first word of its info
-    /// string), in canonical form. `None` when the block has no tag.
-    pub lang: Option<String>,
-    /// An interpreter given in the code block's info string after the
-    /// language tag. Takes precedence over everything else.
-    pub interpreter: Option<Vec<String>>,
-    pub code: String,
+    /// The code blocks under the heading. They run in order, and each can
+    /// be in a different language.
+    pub blocks: Vec<Block>,
     /// The arguments declared in lists under the heading. When there are
     /// none, everything on the command line is passed to the script as is.
     pub args: Vec<ArgSpec>,
     pub level: u8,
     pub subcommands: Vec<Idx<Command>>,
+}
+
+impl Command {
+    /// Whether there is anything to run. A command without code is a group.
+    pub fn has_code(&self) -> bool {
+        !self.blocks.is_empty()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -69,15 +91,15 @@ impl Runtfile {
         self.commands.iter().next().unwrap().1
     }
 
-    /// Works out the program (and leading arguments) used to run a command.
+    /// Works out the program (and leading arguments) used to run a block.
     ///
     /// Precedence: the code block's own info string, then the front matter,
     /// then the built-in defaults.
-    pub fn interpreter_for(&self, command: &Command) -> Result<Vec<String>> {
-        if let Some(interpreter) = &command.interpreter {
+    pub fn interpreter_for(&self, command: &Command, block: &Block) -> Result<Vec<String>> {
+        if let Some(interpreter) = &block.interpreter {
             return Ok(interpreter.clone());
         }
-        let lang = command.lang.as_deref().unwrap_or(DEFAULT_LANG);
+        let lang = block.language();
         if let Some(interpreter) = self.interpreters.get(lang) {
             return Ok(interpreter.clone());
         }
