@@ -1,5 +1,6 @@
 use runt::compile::{
-    build_cli_from_runtfile, match_command, runt_options, COMPLETIONS_OPTION, FILE_OPTION,
+    build_cli_from_runtfile, match_command, runt_options, styles, COMPLETIONS_OPTION,
+    FILE_OPTION,
 };
 use runt::completions::{self, COMPLETE_COMMAND, SHELLS};
 use runt::eval;
@@ -17,7 +18,21 @@ use anyhow::{bail, Context, Result};
 use clap::error::ErrorKind;
 use clap::Command as ClapCommand;
 
-fn main() -> Result<ExitCode> {
+fn main() -> ExitCode {
+    match start() {
+        Ok(code) => code,
+        Err(error) => {
+            // Styled like clap's own errors, and plain when stderr isn't a
+            // terminal or NO_COLOR is set.
+            let style = styles();
+            let label = style.get_error();
+            anstream::eprintln!("{label}error:{label:#} {error:#}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn start() -> Result<ExitCode> {
     let mut args: Vec<String> = env::args().skip(1).collect();
 
     // The completion scripts call `runt __complete <shell> -- <words>`.
@@ -100,6 +115,7 @@ fn bare_cli() -> ClapCommand {
     );
     ClapCommand::new("runt")
         .version(VERSION)
+        .styles(styles())
         .about(warning)
         .args(runt_options())
 }

@@ -66,6 +66,9 @@ Scripts run in the directory their Runtfile is in. `$RUNT_INVOCATION_DIR`
 holds the directory runt was called from, and `$RUNT_FILE` the Runtfile's
 path.
 
+Help and errors are coloured in a terminal and plain when piped. Set
+`NO_COLOR` to turn colour off.
+
 ### Shell completions
 
 runt completes command names, options and the choices of declared

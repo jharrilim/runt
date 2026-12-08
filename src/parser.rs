@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use anyhow::{anyhow, bail, Result};
 use comrak::nodes::{AstNode, NodeValue};
-use comrak::{parse_document, Arena as TypedArena, ComrakOptions};
+use comrak::{parse_document, Arena as TypedArena, Options};
 use la_arena::{Arena, Idx};
 use yaml_rust2::{Yaml, YamlLoader};
 
@@ -23,7 +23,7 @@ pub fn parse(input: &str) -> Result<Runtfile> {
     // The returned nodes are created in the supplied Arena, and are bound by its lifetime.
     let arena = TypedArena::new();
 
-    let mut options = ComrakOptions::default();
+    let mut options = Options::default();
     options.extension.front_matter_delimiter = Some(FRONT_MATTER_DELIMITER.to_owned());
 
     let root = parse_document(&arena, input, &options);

@@ -1,6 +1,7 @@
 use crate::args::{ArgSpec, Constraint, Kind};
 use crate::completions::SHELLS;
 use crate::runtfile::{Command, Runtfile, VERSION};
+use clap::builder::styling::{AnsiColor, Effects, Styles};
 use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgAction, ArgMatches, Command as ClapCommand};
 
@@ -14,6 +15,19 @@ const PASSTHROUGH: &str = "__passthrough";
 /// are acted on before the Runtfile is read, when they come first.
 pub const FILE_OPTION: &str = "file";
 pub const COMPLETIONS_OPTION: &str = "completions";
+
+/// The colours of help and usage errors, when the terminal supports them.
+/// They follow the logo: orange-yellow headings and the prompt's green.
+pub fn styles() -> Styles {
+    Styles::styled()
+        .header(AnsiColor::Yellow.on_default().effects(Effects::BOLD))
+        .usage(AnsiColor::Yellow.on_default().effects(Effects::BOLD))
+        .literal(AnsiColor::Green.on_default().effects(Effects::BOLD))
+        .placeholder(AnsiColor::Cyan.on_default())
+        .error(AnsiColor::Red.on_default().effects(Effects::BOLD))
+        .valid(AnsiColor::Green.on_default())
+        .invalid(AnsiColor::Yellow.on_default())
+}
 
 /// runt's own options, for the top-level command.
 pub fn runt_options() -> [Arg; 2] {
@@ -59,6 +73,7 @@ pub fn build_cli_from_runtfile(runtfile: &Runtfile) -> ClapCommand {
         // the Runtfile's title.
         .display_name("runt")
         .version(VERSION)
+        .styles(styles())
         .args(runt_options())
 }
 

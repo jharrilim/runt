@@ -81,6 +81,12 @@ us      eu
 
 Zsh and fish also show each command's summary beside its name. Where runt has nothing to suggest, such as an argument with no choices, your shell completes file names as usual.
 
+## Colour
+
+Help and error messages are coloured when runt is writing to a terminal, and plain when its output is piped or redirected. Set the `NO_COLOR` environment variable to turn colour off everywhere, or `CLICOLOR_FORCE=1` to keep it on when piping.
+
+This only applies to what runt itself prints. Whatever your scripts print is passed through untouched.
+
 ## Other options
 
 | Option            | What it does                                         |

@@ -527,3 +527,70 @@ fn a_bad_declaration_is_reported_with_its_command() {
     assert_eq!(run.status, 1);
     assert!(run.stderr.contains("Can't read the argument `<n: integer>` of `go`"), "{}", run.stderr);
 }
+
+// ---- colour ----
+
+fn runt_with_env(runtfile: &str, args: &[&str], env: &[(&str, &str)]) -> Run {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("Runtfile"), runtfile).unwrap();
+    Command::new(env!("CARGO_BIN_EXE_runt"))
+        .args(args)
+        // Start from a known state, whatever the environment running the tests has.
+        .env_remove("NO_COLOR")
+        .env_remove("CLICOLOR_FORCE")
+        .envs(env.iter().copied())
+        .current_dir(dir.path())
+        .output()
+        .unwrap()
+        .into()
+}
+
+const ESCAPE: &str = "\u{1b}[";
+
+#[test]
+fn output_is_plain_when_it_is_not_going_to_a_terminal() {
+    let help = runt_with_env(DEPLOY, &["deploy", "--help"], &[]);
+    assert!(!help.stdout.contains(ESCAPE), "{:?}", help.stdout);
+
+    let usage_error = runt_with_env(DEPLOY, &["deploy"], &[]);
+    assert!(!usage_error.stderr.contains(ESCAPE), "{:?}", usage_error.stderr);
+
+    let own_error = runt_with_env("# One\n\n# Two\n", &["--help"], &[]);
+    assert!(own_error.stderr.starts_with("error: "), "{:?}", own_error.stderr);
+}
+
+#[test]
+fn help_and_errors_are_coloured_when_colour_is_forced() {
+    let force = [("CLICOLOR_FORCE", "1")];
+
+    let help = runt_with_env(DEPLOY, &["deploy", "--help"], &force);
+    assert!(help.stdout.contains(ESCAPE), "{:?}", help.stdout);
+    // The text is all still there underneath.
+    assert!(help.stdout.contains("where to deploy to"));
+
+    // Errors from clap and errors from runt both get a coloured label.
+    let usage_error = runt_with_env(DEPLOY, &["deploy"], &force);
+    assert!(usage_error.stderr.contains(ESCAPE), "{:?}", usage_error.stderr);
+    let own_error = runt_with_env("# One\n\n# Two\n", &["--help"], &force);
+    assert!(own_error.stderr.contains(ESCAPE), "{:?}", own_error.stderr);
+    assert!(own_error.stderr.contains("only have one `#` title"));
+}
+
+#[test]
+fn no_color_turns_colour_off() {
+    let env = [("CLICOLOR_FORCE", "1"), ("NO_COLOR", "1")];
+    let help = runt_with_env(DEPLOY, &["deploy", "--help"], &env);
+    assert!(!help.stdout.contains(ESCAPE), "{:?}", help.stdout);
+    let own_error = runt_with_env("# One\n\n# Two\n", &["--help"], &env);
+    assert!(!own_error.stderr.contains(ESCAPE), "{:?}", own_error.stderr);
+}
+
+#[test]
+fn a_scripts_own_output_is_never_touched() {
+    // Colour a script prints passes through as it is, forced or not.
+    let runtfile = one_command("bash", r"printf '\033[31mred\033[0m\n'");
+    for env in [&[][..], &[("NO_COLOR", "1")][..]] {
+        let run = runt_with_env(&runtfile, &["go"], env);
+        assert_eq!(run.stdout, "\u{1b}[31mred\u{1b}[0m\n");
+    }
+}
