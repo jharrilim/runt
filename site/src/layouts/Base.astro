@@ -16,6 +16,12 @@ const {
 
 const pageTitle = title ? `${title} · runt` : 'runt · commands written in Markdown';
 const inDocs = Astro.url.pathname.startsWith(url('/docs/'));
+
+// Link previews need absolute URLs.
+const pageUrl = new URL(Astro.url.pathname, Astro.site);
+const previewImage = new URL(url('/og.png'), Astro.site);
+const previewAlt =
+  'runt: your project\'s commands, written in Markdown. A kitten peeks over a terminal running runt commands.';
 ---
 
 <!doctype html>
@@ -25,9 +31,33 @@ const inDocs = Astro.url.pathname.startsWith(url('/docs/'));
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={pageUrl} />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="runt" />
+    <meta property="og:url" content={pageUrl} />
     <meta property="og:title" content={pageTitle} />
     <meta property="og:description" content={description} />
+    <meta property="og:image" content={previewImage} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={previewAlt} />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={previewImage} />
+    <meta name="twitter:image:alt" content={previewAlt} />
+
     <link rel="icon" type="image/svg+xml" href={url('/logo.svg')} />
+    <script is:inline>
+      // Apply a saved theme before the page paints, so it never flashes.
+      try {
+        const saved = localStorage.getItem('theme');
+        if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+      } catch {}
+    </script>
   </head>
   <body>
     <header class="site-header wrap">
@@ -37,7 +67,16 @@ const inDocs = Astro.url.pathname.startsWith(url('/docs/'));
       </a>
       <nav class="site-nav" aria-label="Site">
         <a href={url('/docs/')} aria-current={inDocs ? 'page' : undefined}>Docs</a>
-        <a href={REPO}>GitHub</a>
+        <a href={REPO}>GitHub<svg class="external" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5H4A1.5 1.5 0 0 0 2.5 5v7A1.5 1.5 0 0 0 4 13.5h7a1.5 1.5 0 0 0 1.5-1.5V9.5"></path><path d="M9.5 2.5h4v4"></path><path d="M13.5 2.5 7.5 8.5"></path></svg></a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme">
+          <svg class="moon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M20.4 14.6A8.5 8.5 0 0 1 9.4 3.6a.75.75 0 0 0-.95-.95A10 10 0 1 0 21.35 15.55a.75.75 0 0 0-.95-.95Z"></path>
+          </svg>
+          <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4.2" fill="currentColor" stroke="none"></circle>
+            <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.55 1.55M17.15 17.15l1.55 1.55M5.3 18.7l1.55-1.55M17.15 6.85l1.55-1.55"></path>
+          </svg>
+        </button>
       </nav>
     </header>
 
@@ -46,8 +85,29 @@ const inDocs = Astro.url.pathname.startsWith(url('/docs/'));
     <footer class="site-footer wrap">
       <span>runt, the small command runner.</span>
       <span>
-        <a href={url('/docs/')}>Docs</a> · <a href={REPO}>GitHub</a>
+        <a href={url('/docs/')}>Docs</a> · <a href={REPO}>GitHub<svg class="external" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3.5H4A1.5 1.5 0 0 0 2.5 5v7A1.5 1.5 0 0 0 4 13.5h7a1.5 1.5 0 0 0 1.5-1.5V9.5"></path><path d="M9.5 2.5h4v4"></path><path d="M13.5 2.5 7.5 8.5"></path></svg></a>
       </span>
     </footer>
+    <script>
+      const root = document.documentElement;
+      const toggle = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+      const system = window.matchMedia('(prefers-color-scheme: dark)');
+
+      // The theme in effect: the visitor's choice if they made one, else the system's.
+      const current = () => root.dataset.theme ?? (system.matches ? 'dark' : 'light');
+      const label = () =>
+        toggle?.setAttribute('aria-label', `Switch to ${current() === 'dark' ? 'light' : 'dark'} theme`);
+
+      toggle?.addEventListener('click', () => {
+        const next = current() === 'dark' ? 'light' : 'dark';
+        root.dataset.theme = next;
+        try {
+          localStorage.setItem('theme', next);
+        } catch {}
+        label();
+      });
+      system.addEventListener('change', label);
+      label();
+    </script>
   </body>
 </html>
