@@ -28,15 +28,21 @@ fn runt_in(dir: &Path, args: &[&str]) -> Run {
 /// A Runtfile whose `where` command reports what it was given.
 fn runtfile(label: &str) -> String {
     format!(
-        "# {label}\n\n## Where\n\n```bash\necho \"{label}\"\npwd -P\necho \"$RUNT_FILE\"\necho \"$RUNT_INVOCATION_DIR\"\n```\n"
+        "# {label}\n\n## Where\n\n```bash\necho \"{label}\"\ncygpath -w \"$PWD\" 2>/dev/null || pwd -P\necho \"$RUNT_FILE\"\necho \"$RUNT_INVOCATION_DIR\"\n```\n"
     )
 }
 
-/// A temp directory, by its real path (macOS temp paths are symlinks).
+/// A temp directory, by the path runt will report for it. On Unix that is
+/// its real path (macOS temp paths are symlinks). On Windows runt leaves
+/// paths as they are, and resolving one would give the `\\?\` form.
 fn sandbox() -> (TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
-    let real = dir.path().canonicalize().unwrap();
-    (dir, real)
+    let path = if cfg!(windows) {
+        dir.path().to_path_buf()
+    } else {
+        dir.path().canonicalize().unwrap()
+    };
+    (dir, path)
 }
 
 fn lines(run: &Run) -> Vec<&str> {

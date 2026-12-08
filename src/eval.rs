@@ -77,7 +77,6 @@ pub fn run(
         .args(program_args)
         .arg(&*script)
         .args(&invocation.args)
-        .envs(invocation.env.iter().map(|(name, value)| (name, value)))
         // Scripts run beside their Runtfile wherever runt was called from,
         // and are told where that was.
         .current_dir(&location.dir)
@@ -85,9 +84,13 @@ pub fn run(
     if let Ok(invoked_from) = std::env::current_dir() {
         command.env("RUNT_INVOCATION_DIR", invoked_from);
     }
+    // Declared arguments are set last so that they win. On Windows, where
+    // variable names ignore case, an argument named `file` is the same
+    // variable as RUNT_FILE, and the command's own argument matters more.
     for name in &invocation.unset {
         command.env_remove(name);
     }
+    command.envs(invocation.env.iter().map(|(name, value)| (name, value)));
 
     command.status().map_err(|source| {
         let hint = match source.kind() {
