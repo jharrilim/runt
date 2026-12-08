@@ -8,14 +8,22 @@ runt reads a Markdown file called `Runtfile` in the current directory and turns 
 
 ## Install
 
-On macOS, with [Homebrew](https://brew.sh/):
+On macOS or Linux, the quickest way is the install script:
+
+```sh
+curl -fsSL https://josephharrisonlim.com/runt/install.sh | sh
+```
+
+It downloads the build for your machine from runt's GitHub releases, checks it against the release's checksums, and puts `runt` in `~/.local/bin`. The Linux builds are fully static, so they run on any distribution. Set `RUNT_INSTALL_DIR` to install somewhere else, or `RUNT_VERSION` to pick a release.
+
+With [Homebrew](https://brew.sh/), on macOS or Linux:
 
 ```sh
 brew tap jharrilim/runt
 brew install runt
 ```
 
-On anything else, build it from source with [Cargo](https://doc.rust-lang.org/cargo/):
+Or build it from source with [Cargo](https://doc.rust-lang.org/cargo/):
 
 ```sh
 cargo install --git https://github.com/jharrilim/runt

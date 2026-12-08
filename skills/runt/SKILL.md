@@ -24,8 +24,9 @@ Things to expect:
 If `runt` is not installed, tell the user rather than installing it unasked. The install commands are:
 
 ```sh
-brew tap jharrilim/runt && brew install runt        # macOS
-cargo install --git https://github.com/jharrilim/runt   # anywhere with Rust
+curl -fsSL https://josephharrisonlim.com/runt/install.sh | sh   # macOS or Linux
+brew tap jharrilim/runt && brew install runt                    # Homebrew
+cargo install --git https://github.com/jharrilim/runt           # anywhere with Rust
 ```
 
 ## Writing a Runtfile

@@ -7,11 +7,28 @@ that contains a list of commands and their descriptions. It even works
 with nested commands. Check out the example [Runtfile](./Runtfile)
 in this repo!
 
-## Install on Mac
+## Install
+
+On macOS or Linux:
+
+```sh
+curl -fsSL https://josephharrisonlim.com/runt/install.sh | sh
+```
+
+This downloads the build for your machine, checks it against the release's
+checksums, and puts `runt` in `~/.local/bin`.
+
+With [Homebrew](https://brew.sh/), on macOS or Linux:
 
 ```sh
 brew tap jharrilim/runt
 brew install runt
+```
+
+From source, anywhere with Rust:
+
+```sh
+cargo install --git https://github.com/jharrilim/runt
 ```
 
 ## Agent skill
