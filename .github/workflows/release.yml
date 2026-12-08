@@ -1,0 +1,134 @@
+name: Release
+
+# Pushing a tag like v1.2.3 builds runt for every platform, publishes a
+# GitHub release with the binaries, and updates the Homebrew formula.
+#
+# A pull request that changes this workflow or the formula template runs
+# the builds only, as a rehearsal: nothing is published.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'packaging/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-apple-darwin
+            os: macos-latest
+          - target: aarch64-apple-darwin
+            os: macos-latest
+          # musl makes the Linux binaries fully static, so one build runs on
+          # any distribution.
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag matches Cargo.toml
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[0].version')"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but Cargo.toml says $version."
+            exit 1
+          fi
+
+      - name: Install the Rust target
+        run: rustup update stable && rustup default stable && rustup target add ${{ matrix.target }}
+
+      - name: Build
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Run it
+        # Every runner can run the binary it built, except the Intel Mac
+        # build, which is cross-compiled on Apple Silicon.
+        if: matrix.target != 'x86_64-apple-darwin'
+        run: target/${{ matrix.target }}/release/runt --version
+
+      - name: Package
+        shell: bash
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[0].version')"
+          archive="runt-v$version-${{ matrix.target }}.tar.gz"
+          tar -czf "$archive" -C "target/${{ matrix.target }}/release" runt -C "$PWD" LICENSE
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.target }}
+          path: ${{ env.ARCHIVE }}
+          if-no-files-found: error
+
+  publish:
+    name: Publish the release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Write checksums
+        working-directory: dist
+        run: sha256sum runt-*.tar.gz | tee checksums.txt
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes --verify-tag dist/*
+
+      - name: Generate the Homebrew formula
+        run: |
+          sha() { grep -- "-$1.tar.gz" dist/checksums.txt | cut -d ' ' -f 1; }
+          sed \
+            -e "s|@VERSION@|${GITHUB_REF_NAME#v}|" \
+            -e "s|@MAC_X86_64_SHA@|$(sha x86_64-apple-darwin)|" \
+            -e "s|@MAC_AARCH64_SHA@|$(sha aarch64-apple-darwin)|" \
+            -e "s|@LINUX_X86_64_SHA@|$(sha x86_64-unknown-linux-musl)|" \
+            -e "s|@LINUX_AARCH64_SHA@|$(sha aarch64-unknown-linux-musl)|" \
+            packaging/runt.rb.template > runt.rb
+          if grep -q '@' runt.rb || grep -q "= ''" runt.rb; then
+            echo "::error::The formula is missing a value."
+            cat runt.rb
+            exit 1
+          fi
+          ruby -c runt.rb
+
+      - name: Publish the Homebrew formula
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::warning::HOMEBREW_TAP_TOKEN isn't set, so the Homebrew formula was not updated. The generated formula is in this job's summary."
+            { echo '```ruby'; cat runt.rb; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git clone --depth 1 "https://x-access-token:$TAP_TOKEN@github.com/jharrilim/homebrew-runt.git" tap
+          cp runt.rb tap/runt.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add runt.rb
+          git commit -m "${GITHUB_REF_NAME#v}"
+          git push origin HEAD:main

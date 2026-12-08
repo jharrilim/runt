@@ -35,35 +35,41 @@ echo "Hello $1"
 
 ## Release
 
-This command is used to build binaries and generate a release for Homebrew.
-Currently supports intel and silicon.
+Tag the version in Cargo.toml and push the tag. GitHub Actions then builds
+runt for every platform, publishes the GitHub release and updates the
+Homebrew formula.
+
+Bump `version` in Cargo.toml and push that commit before running this.
+
+- `-n, --dry-run`: show what would be tagged without tagging
 
 ```bash
-name="runt"
-version="$(cargo read-manifest | jq '.version' -r)"
+set -euo pipefail
 
-mac_intel="x86_64-apple-darwin"
-mac_silicon="aarch64-apple-darwin"
+version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')"
+tag="v$version"
 
-mac_intel_tar="$name-v$version-$mac_intel.tar.gz"
-mac_silicon_tar="$name-v$version-$mac_silicon.tar.gz"
+if [ -n "$(git status --porcelain)" ]; then
+  echo "There are uncommitted changes. Commit or stash them first." >&2
+  exit 1
+fi
 
-cargo build --target=$mac_intel --release
-cargo build --target=$mac_silicon --release
+git fetch --quiet origin main --tags
+if git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null; then
+  echo "$tag already exists. Bump the version in Cargo.toml first." >&2
+  exit 1
+fi
+if ! git merge-base --is-ancestor HEAD origin/main; then
+  echo "This commit isn't on origin/main yet. Push it first." >&2
+  exit 1
+fi
 
-cd target/$mac_silicon/release
-tar -czvf "$mac_silicon_tar" $name
-silicon_sha=$(shasum -a 256 "$mac_silicon_tar" | cut -d ' ' -f 1)
-mv "$mac_silicon_tar" ../../../"$mac_silicon_tar"
+if [ "${runt_dry_run:-}" = "true" ]; then
+  echo "Would tag $(git rev-parse --short HEAD) as $tag and push it."
+  exit 0
+fi
 
-cd ../../$mac_intel/release
-tar -czvf "$mac_intel_tar" $name
-intel_sha=$(shasum -a 256 "$mac_intel_tar" | cut -d ' ' -f 1)
-mv "$mac_intel_tar" ../../../"$mac_intel_tar"
-
-cd ../../../
-
-sed -i '' -e "s|X86_64_SHA\ \=.*|X86_64_SHA = '$intel_sha'|" Formula/runt.rb
-sed -i '' -e "s|AARCH64_SHA\ \=.*|AARCH64_SHA = '$silicon_sha'|" Formula/runt.rb
-sed -i '' -e "s|VERSION\ \=.*|VERSION = '$version'|" Formula/runt.rb
+git tag "$tag"
+git push origin "$tag"
+echo "Pushed $tag. Follow the release at https://github.com/jharrilim/runt/actions"
 ```
