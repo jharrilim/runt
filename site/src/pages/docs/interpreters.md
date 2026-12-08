@@ -39,6 +39,8 @@ runt saves the block to a temporary file and runs:
 
 The script's input, output and exit code are passed straight through, so a command behaves like running the script yourself: it can prompt for input, its errors are visible, and a failing script makes `runt` fail too.
 
+The script runs in the directory the Runtfile is in; see [Running runt](../running/) for the details.
+
 The temporary file is given the usual extension for its language (`.py`, `.js`, `.sh` and so on) and is removed afterwards.
 
 ## Choosing a different interpreter

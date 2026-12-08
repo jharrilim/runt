@@ -54,6 +54,30 @@ Running `runt` on its own, or a command that only groups other commands,
 prints the list of commands available there. Add `--help` to any command
 to see its full description.
 
+runt uses the nearest `Runtfile` (or `Runtfile.md`) at or above the
+directory you are in, so commands work from anywhere inside a project. To
+use a specific file, put `--file` first:
+
+```bash
+runt --file ../shared/tasks.md deploy
+```
+
+Scripts run in the directory their Runtfile is in. `$RUNT_INVOCATION_DIR`
+holds the directory runt was called from, and `$RUNT_FILE` the Runtfile's
+path.
+
+### Shell completions
+
+runt completes command names, options and the choices of declared
+arguments, for whichever Runtfile is in effect. Add one line to your
+shell's startup file:
+
+```bash
+eval "$(runt --completions bash)"     # bash
+source <(runt --completions zsh)      # zsh, after compinit
+runt --completions fish | source      # fish
+```
+
 ## Runtfile
 
 The Runtfile consists of three parts:

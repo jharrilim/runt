@@ -4,7 +4,7 @@ title: Quickstart
 description: Install runt and write your first Runtfile in a few minutes.
 ---
 
-runt reads a Markdown file called `Runtfile` in the current directory and turns it into a command line. This page gets you from nothing to a working command.
+runt reads a Markdown file called `Runtfile` and turns it into a command line. This page gets you from nothing to a working command.
 
 ## Install
 
@@ -61,17 +61,22 @@ runt hello-world
 Hello, world!
 ```
 
+This works from any directory inside your project: runt looks upward for the nearest Runtfile.
+
 The paragraph under the heading became the command's help text. Run `runt --help` to see it:
 
 ```text
-Usage: runt <COMMAND>
+Usage: runt [OPTIONS] <COMMAND>
 
 Commands:
   hello-world  Say hello to the world
   help         Print this message or the help of the given subcommand(s)
 
 Options:
-  -h, --help  Print help
+      --file <PATH>          Use this Runtfile; must come first
+      --completions <SHELL>  Print completions for bash, zsh or fish
+  -h, --help                 Print help
+  -V, --version              Print version
 ```
 
 ## Pass an argument
@@ -95,4 +100,5 @@ Hello, kitten!
 ## Next
 
 - [Commands](./commands/) covers nesting and naming.
+- [Running runt](./running/) covers shell completions and using a different Runtfile.
 - [Code and interpreters](./interpreters/) covers Python, JavaScript and choosing your own runner.

@@ -4,6 +4,7 @@ use std::process::{Command, ExitStatus};
 use anyhow::{Context, Result};
 
 use crate::compile::Invocation;
+use crate::locate::Location;
 use crate::runtfile::extension;
 
 /// Runs `code` with the given interpreter.
@@ -15,7 +16,9 @@ use crate::runtfile::extension;
 /// <interpreter...> <file> [args...]
 /// ```
 ///
-/// Declared arguments are also set as `runt_<name>` environment variables.
+/// The script runs in the Runtfile's directory. Declared arguments are also
+/// set as `runt_<name>` environment variables, alongside `RUNT_FILE` (the
+/// Runtfile's path) and `RUNT_INVOCATION_DIR` (where runt was called from).
 /// Stdin, stdout and stderr are inherited, so the script can talk to the
 /// terminal directly.
 pub fn run(
@@ -23,6 +26,7 @@ pub fn run(
     lang: &str,
     code: &str,
     invocation: &Invocation,
+    location: &Location,
 ) -> Result<ExitStatus> {
     let (program, program_args) = interpreter
         .split_first()
@@ -42,7 +46,14 @@ pub fn run(
         .args(program_args)
         .arg(script.path())
         .args(&invocation.args)
-        .envs(invocation.env.iter().map(|(name, value)| (name, value)));
+        .envs(invocation.env.iter().map(|(name, value)| (name, value)))
+        // Scripts run beside their Runtfile wherever runt was called from,
+        // and are told where that was.
+        .current_dir(&location.dir)
+        .env("RUNT_FILE", &location.file);
+    if let Ok(invoked_from) = std::env::current_dir() {
+        command.env("RUNT_INVOCATION_DIR", invoked_from);
+    }
     for name in &invocation.unset {
         command.env_remove(name);
     }

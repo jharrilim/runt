@@ -5,11 +5,11 @@ description: Run and write project commands with runt, a command runner that tur
 
 # runt
 
-runt reads a Markdown file named `Runtfile` (or `Runtfile.md`) in the current directory and turns it into a command line. Headings are commands, paragraphs are their help text, and fenced code blocks are what they run.
+runt reads a Markdown file named `Runtfile` (or `Runtfile.md`) and turns it into a command line. It looks in the current directory, then in each directory above it. Headings are commands, paragraphs are their help text, and fenced code blocks are what they run.
 
 ## Using an existing Runtfile
 
-1. Run from the directory that contains the Runtfile. runt does not search parent directories.
+1. Run from anywhere inside the project: runt uses the nearest Runtfile at or above the current directory. To use a specific one, put `--file <path>` first: `runt --file path/to/Runtfile <command>`.
 2. List what is available with `runt --help`. For a group or a single command, use `runt <command> --help`.
 3. Run a command with `runt <command> [subcommand] [args...]`.
 
@@ -19,7 +19,7 @@ Things to expect:
 
 - The command's stdin, stdout, stderr and exit code are passed straight through. A failing script makes `runt` fail with the same exit code.
 - A command with no code block is a group. Running it prints its subcommands and exits with status 2.
-- Scripts run in the directory `runt` was invoked from.
+- Scripts run in the directory the Runtfile is in, wherever `runt` was called from. `$RUNT_INVOCATION_DIR` holds the directory it was called from, and `$RUNT_FILE` the Runtfile's path.
 
 If `runt` is not installed, tell the user rather than installing it unasked. The install commands are:
 
@@ -63,6 +63,7 @@ This gives `runt test`, `runt db seed 50`, and help for all of them.
 
 ### Rules
 
+- **Reserved names.** `--file` and `--completions` are runt's own options at the top level, so the Runtfile's own command (code directly under the title) can't declare arguments with those names. Commands can.
 - **Title.** The first `#` heading is the file's title and is never a command. Only one `#` heading is allowed. A paragraph under it is the description at the top of `runt --help`.
 - **Commands.** Every other heading declares a command. Its name is the heading text lowercased with spaces turned into hyphens, so `## List All` is `runt list-all`.
 - **Nesting.** A heading one level deeper than the one above it is a subcommand of it. Do not skip a level (`####` directly under `##` is an error).
@@ -137,7 +138,7 @@ Because anything after the language is read as a command, do not put other attri
 
 ## When something goes wrong
 
-- **"A Runtfile wasn't detected"** (exit status 1 when a command was asked for): you are not in the directory that holds the Runtfile.
+- **"A Runtfile wasn't detected"** (exit status 1 when a command was asked for): there is no Runtfile in the current directory or any above it. Change directory, or pass one with `--file`.
 - **"No interpreter is known for `<language>`"**: add the language to the front matter, or name an interpreter on that block.
 - **"Couldn't run `<program>`"**: the interpreter is not installed or not on `PATH`.
 - **"only have one `#` title"** or **"skips a level"**: fix the heading levels as described under Rules.

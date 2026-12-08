@@ -1,4 +1,5 @@
 use crate::args::{ArgSpec, Constraint, Kind};
+use crate::completions::SHELLS;
 use crate::runtfile::{Command, Runtfile, VERSION};
 use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgAction, ArgMatches, Command as ClapCommand};
@@ -8,6 +9,27 @@ use clap::{Arg, ArgAction, ArgMatches, Command as ClapCommand};
 /// for a command that does. Declared arguments can't clash with it, because
 /// their ids never start with an underscore.
 const PASSTHROUGH: &str = "__passthrough";
+
+/// Options that belong to runt itself, on the top-level command only. They
+/// are acted on before the Runtfile is read, when they come first.
+pub const FILE_OPTION: &str = "file";
+pub const COMPLETIONS_OPTION: &str = "completions";
+
+/// runt's own options, for the top-level command.
+pub fn runt_options() -> [Arg; 2] {
+    [
+        Arg::new(FILE_OPTION)
+            .long(FILE_OPTION)
+            .value_name("PATH")
+            .help("Use this Runtfile; must come first"),
+        Arg::new(COMPLETIONS_OPTION)
+            .long(COMPLETIONS_OPTION)
+            .value_name("SHELL")
+            .value_parser(PossibleValuesParser::new(SHELLS))
+            .hide_possible_values(true)
+            .help("Print completions for bash, zsh or fish"),
+    ]
+}
 
 /// A command to run, with what the command line gave it.
 #[derive(Debug, Clone, PartialEq)]
@@ -37,6 +59,7 @@ pub fn build_cli_from_runtfile(runtfile: &Runtfile) -> ClapCommand {
         // the Runtfile's title.
         .display_name("runt")
         .version(VERSION)
+        .args(runt_options())
 }
 
 fn build_command(runtfile: &Runtfile, cmd: &Command, name: &str) -> ClapCommand {

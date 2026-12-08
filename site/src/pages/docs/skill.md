@@ -25,7 +25,7 @@ The skill only gives your agent instructions. It does not install runt itself, s
 ## What your agent learns
 
 - **To look before it runs.** It lists the available commands with `runt --help` and prefers them over working out the underlying shell commands again.
-- **How runt behaves.** Exit codes pass through, a command without code is a group that prints help, and scripts run in the directory you called `runt` from.
+- **How runt behaves.** Exit codes pass through, a command without code is a group that prints help, and scripts run in the directory the Runtfile is in.
 - **The rules for writing a Runtfile.** One title, how headings nest, what counts as a description, and one code block per command.
 - **Languages and interpreters.** The built-in languages, and both ways of choosing a different interpreter.
 - **What runt's errors mean**, and how to fix each one.

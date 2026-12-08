@@ -7,6 +7,7 @@ use la_arena::{Arena, Idx};
 use yaml_rust2::{Yaml, YamlLoader};
 
 use crate::args::{check_together, parse_declaration};
+use crate::compile::{COMPLETIONS_OPTION, FILE_OPTION};
 use crate::runtfile::{canonical_lang, Command, Runtfile};
 
 const FRONT_MATTER_DELIMITER: &str = "---";
@@ -114,6 +115,20 @@ pub fn parse(input: &str) -> Result<Runtfile> {
             }
             _ => (),
         }
+    }
+
+    // The top-level command already has runt's own `--file` and `--completions`.
+    if let Some(taken) = runtfile
+        .root_command()
+        .args
+        .iter()
+        .find(|arg| [FILE_OPTION, COMPLETIONS_OPTION].contains(&arg.id().as_str()))
+    {
+        bail!(
+            "The Runtfile's own command can't declare `{}`: `--{FILE_OPTION}` and \
+             `--{COMPLETIONS_OPTION}` belong to runt there. Rename it, or move it to a command.",
+            taken.name
+        );
     }
 
     for (_, cmd) in runtfile.commands.iter() {

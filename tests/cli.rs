@@ -238,7 +238,7 @@ fn bare_runt_shows_help_instead_of_running_nothing() {
     let run = runt(GROUPS, &[]);
     assert_eq!(run.status, 2);
     assert_eq!(run.stdout, "");
-    assert!(run.stderr.contains("Usage: runt <COMMAND>"), "{}", run.stderr);
+    assert!(run.stderr.contains("Usage: runt [OPTIONS] <COMMAND>"), "{}", run.stderr);
     assert!(run.stderr.contains("containers  Manage containers"), "{}", run.stderr);
 }
 
