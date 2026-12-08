@@ -14,12 +14,14 @@ fn runtfile_with_block(info: &str) -> Runtfile {
 
 #[test]
 fn built_in_defaults() {
+    // Windows installs of Python have no `python3`.
+    let python = if cfg!(windows) { "python" } else { "python3" };
     for (info, expected) in [
         ("bash", "bash"),
         ("sh", "sh"),
-        ("python", "python3"),
-        ("py", "python3"),
-        ("Python", "python3"),
+        ("python", python),
+        ("py", python),
+        ("Python", python),
         ("javascript", "node"),
         ("js", "node"),
         ("ruby", "ruby"),
