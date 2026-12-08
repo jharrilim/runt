@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::fmt;
 use std::io::{self, Write};
 use std::process::{Command, ExitStatus};
@@ -71,7 +72,7 @@ pub fn run(
     // out of scope, after the child exits.
     let script = script.into_temp_path();
 
-    let mut command = Command::new(program);
+    let mut command = Command::new(resolve(program));
     command
         .args(program_args)
         .arg(&*script)
@@ -97,6 +98,50 @@ pub fn run(
         anyhow::Error::new(SpawnFailure { source })
             .context(format!("Couldn't run `{}`. {hint}", interpreter.join(" ")))
     })
+}
+
+/// Finds the program to start for an interpreter's name.
+///
+/// On Windows this looks along the PATH itself, trying each extension in
+/// PATHEXT. Left to the system, a bare name is looked for in the Windows
+/// directories before the PATH, where `bash` is the WSL launcher rather than
+/// the bash the user has, and names like `npx` (really `npx.cmd`) aren't
+/// found at all.
+#[cfg(windows)]
+fn resolve(program: &str) -> OsString {
+    use std::path::Path;
+
+    // A path, rather than a bare name, is used as it is.
+    if Path::new(program).components().count() > 1 {
+        return program.into();
+    }
+
+    let extensions = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
+    let extensions: Vec<&str> = extensions.split(';').filter(|ext| !ext.is_empty()).collect();
+    let named_with_extension = Path::new(program).extension().is_some();
+
+    if let Some(path) = std::env::var_os("PATH") {
+        for dir in std::env::split_paths(&path) {
+            if named_with_extension {
+                let candidate = dir.join(program);
+                if candidate.is_file() {
+                    return candidate.into_os_string();
+                }
+            }
+            for extension in &extensions {
+                let candidate = dir.join(format!("{program}{extension}"));
+                if candidate.is_file() {
+                    return candidate.into_os_string();
+                }
+            }
+        }
+    }
+    program.into()
+}
+
+#[cfg(not(windows))]
+fn resolve(program: &str) -> OsString {
+    program.into()
 }
 
 /// The exit status to pass on for a finished script: its own exit code, or
