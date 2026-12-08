@@ -18,14 +18,26 @@ pub struct Location {
 
 impl Location {
     fn new(file: PathBuf) -> Result<Location> {
-        let file = file
-            .canonicalize()
+        let file = absolute(&file)
             .with_context(|| format!("Couldn't read the Runtfile `{}`", file.display()))?;
         let dir = file
             .parent()
             .map(Path::to_path_buf)
             .unwrap_or_else(|| PathBuf::from("/"));
         Ok(Location { file, dir })
+    }
+}
+
+/// The full path of a file that exists.
+///
+/// On Unix this also resolves symlinks. On Windows it doesn't, because the
+/// resolved form (`\\?\C:\...`) is one many programs, `cmd` included, can't
+/// use as a working directory or read from a variable.
+fn absolute(file: &Path) -> std::io::Result<PathBuf> {
+    if cfg!(windows) {
+        std::path::absolute(file)
+    } else {
+        file.canonicalize()
     }
 }
 

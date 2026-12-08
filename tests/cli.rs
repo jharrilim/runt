@@ -15,8 +15,9 @@ impl From<Output> for Run {
     fn from(output: Output) -> Self {
         Run {
             status: output.status.code().expect("runt was killed by a signal"),
-            stdout: String::from_utf8(output.stdout).unwrap(),
-            stderr: String::from_utf8(output.stderr).unwrap(),
+            // Programs on Windows end lines with \r\n; the tests don't care.
+            stdout: String::from_utf8(output.stdout).unwrap().replace("\r\n", "\n"),
+            stderr: String::from_utf8(output.stderr).unwrap().replace("\r\n", "\n"),
         }
     }
 }
@@ -749,4 +750,17 @@ fn a_runtfile_without_read_permission_is_reported() {
     assert_eq!(run.status, 1);
     assert!(run.stderr.contains("Couldn't read the Runtfile"), "{}", run.stderr);
     assert!(run.stderr.contains("ermission denied"), "{}", run.stderr);
+}
+
+// ---- Windows line endings ----
+
+#[test]
+fn a_runtfile_with_windows_line_endings_runs() {
+    let runtfile = "# runt\r\n\r\n## Go\r\n\r\nDo it\r\n\r\n- `name`: who\r\n\r\n```bash\r\nif [ -n \"$runt_name\" ]; then\r\n  echo \"Hello $runt_name\"\r\nfi\r\n```\r\n";
+    let run = runt(runtfile, &["go", "ada"]);
+    assert_eq!(run.status, 0, "{}", run.stderr);
+    assert_eq!(run.stdout, "Hello ada\n");
+
+    let help = runt(runtfile, &["--help"]);
+    assert!(help.stdout.contains("go    Do it\n"), "{:?}", help.stdout);
 }

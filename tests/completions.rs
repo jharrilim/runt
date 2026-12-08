@@ -137,8 +137,8 @@ fn runt_in(dir: &Path, args: &[&str]) -> (i32, String, String) {
         .unwrap();
     (
         output.status.code().unwrap(),
-        String::from_utf8(output.stdout).unwrap(),
-        String::from_utf8(output.stderr).unwrap(),
+        String::from_utf8(output.stdout).unwrap().replace("\r\n", "\n"),
+        String::from_utf8(output.stderr).unwrap().replace("\r\n", "\n"),
     )
 }
 
@@ -226,11 +226,9 @@ fn prints_a_script_for_each_shell_with_or_without_a_runtfile() {
 /// Runs `script` in `shell` with the built runt first on the PATH.
 fn in_shell(shell: &str, dir: &Path, script: &str) -> Option<String> {
     let runt = Path::new(env!("CARGO_BIN_EXE_runt"));
-    let path = format!(
-        "{}:{}",
-        runt.parent().unwrap().display(),
-        std::env::var("PATH").unwrap_or_default()
-    );
+    let mut dirs = vec![runt.parent().unwrap().to_path_buf()];
+    dirs.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+    let path = std::env::join_paths(dirs).unwrap();
     let output = Command::new(shell)
         .args(["-c", script])
         .current_dir(dir)
@@ -242,7 +240,7 @@ fn in_shell(shell: &str, dir: &Path, script: &str) -> Option<String> {
         "{shell} failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    Some(String::from_utf8(output.stdout).unwrap())
+    Some(String::from_utf8(output.stdout).unwrap().replace("\r\n", "\n"))
 }
 
 #[test]

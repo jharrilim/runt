@@ -101,7 +101,9 @@ pub fn parse(input: &str) -> Result<Runtfile> {
                 runtfile.command_mut(cmd_idx).blocks.push(Block {
                     lang,
                     interpreter: (!interpreter.is_empty()).then_some(interpreter),
-                    code: code.literal.to_string(),
+                    // A Runtfile saved with Windows line endings would
+                    // otherwise hand `\r` to the script, which breaks shells.
+                    code: code.literal.replace("\r\n", "\n"),
                 });
             }
             NodeValue::List(_) => {

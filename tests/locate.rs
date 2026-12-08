@@ -20,8 +20,8 @@ fn runt_in(dir: &Path, args: &[&str]) -> Run {
         .unwrap();
     Run {
         status: output.status.code().unwrap(),
-        stdout: String::from_utf8(output.stdout).unwrap(),
-        stderr: String::from_utf8(output.stderr).unwrap(),
+        stdout: String::from_utf8(output.stdout).unwrap().replace("\r\n", "\n"),
+        stderr: String::from_utf8(output.stderr).unwrap().replace("\r\n", "\n"),
     }
 }
 

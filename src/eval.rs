@@ -66,11 +66,15 @@ pub fn run(
         .context("Couldn't create a temporary file for the script")?;
     script.write_all(code.as_bytes())?;
     script.flush()?;
+    // Closed before it is run: Windows won't let some interpreters read a
+    // file another process still has open. It is removed when `script` goes
+    // out of scope, after the child exits.
+    let script = script.into_temp_path();
 
     let mut command = Command::new(program);
     command
         .args(program_args)
-        .arg(script.path())
+        .arg(&*script)
         .args(&invocation.args)
         .envs(invocation.env.iter().map(|(name, value)| (name, value)))
         // Scripts run beside their Runtfile wherever runt was called from,
@@ -84,7 +88,6 @@ pub fn run(
         command.env_remove(name);
     }
 
-    // `script` is removed when it goes out of scope, after the child exits.
     command.status().map_err(|source| {
         let hint = match source.kind() {
             io::ErrorKind::NotFound => "Is it installed?",

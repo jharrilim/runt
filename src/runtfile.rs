@@ -140,6 +140,8 @@ pub fn default_interpreter(lang: &str) -> Option<Vec<String>> {
         "sh" => "sh",
         "zsh" => "zsh",
         "fish" => "fish",
+        // Windows installs of Python have no `python3`.
+        "python" if cfg!(windows) => "python",
         "python" => "python3",
         "javascript" => "node",
         "ruby" => "ruby",
