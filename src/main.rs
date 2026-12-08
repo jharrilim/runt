@@ -1,10 +1,13 @@
 use runt::compile::{build_cli_from_runtfile, match_command};
 use runt::eval;
 use runt::parser::parse;
-use runt::runtfile::{Script, ABOUT};
+use runt::runtfile::{ABOUT, DEFAULT_LANG};
 
 use std::fs::File;
 use std::io::{self, Read};
+use std::process::ExitCode;
+
+use anyhow::Result;
 
 use clap::Command as ClapCommand;
 
@@ -16,37 +19,37 @@ fn read_runtfile() -> io::Result<String> {
     Ok(contents)
 }
 
-pub(crate) fn run(runtfile_source: Option<String>) -> Result<(), io::Error> {
+pub(crate) fn run(runtfile_source: Option<String>) -> Result<ExitCode> {
     if let Some(runtfile) = runtfile_source {
-        let runtfile = parse(&runtfile);
+        let runtfile = parse(&runtfile)?;
         let cli = build_cli_from_runtfile(&runtfile);
         let matches = cli.get_matches();
-        let (cmd, args) = match_command(&runtfile, &matches, runtfile.root_command());
-        let cmd = cmd.unwrap();
-        match cmd.script {
-            Script::Javascript => eval::javascript(&cmd.code, args),
-            Script::Python => eval::python(&cmd.code, args),
-            Script::Bash => eval::bash(&cmd.code, args),
-            Script::Ruby => eval::ruby(&cmd.code, args),
-        }
+        let (cmd, args) = match_command(&runtfile, &matches);
+        let interpreter = runtfile.interpreter_for(&cmd)?;
+        let lang = cmd.lang.as_deref().unwrap_or(DEFAULT_LANG);
+        let status = eval::run(&interpreter, lang, &cmd.code, args)?;
+        // A script killed by a signal has no exit code; report it as a failure.
+        let code = status.code().unwrap_or(1);
+        Ok(ExitCode::from(u8::try_from(code).unwrap_or(1)))
     } else {
         let cli = ClapCommand::new("runt").about(ABOUT);
         let warning = format!(
             "{}\n👷 A Runtfile wasn't detected in the current directory. No commands loaded.",
             ABOUT
         );
-        cli.about(warning).print_help()
+        cli.about(warning).print_help()?;
+        Ok(ExitCode::SUCCESS)
     }
 }
 
-fn main() -> io::Result<()> {
+fn main() -> Result<ExitCode> {
     run(read_runtfile().ok())
 }
 
 #[cfg(test)]
 mod tests {
     use crate::parse;
-    use runt::{compile, runtfile::Script};
+    use runt::compile;
 
     use dedent_macro::dedent;
     #[test]
@@ -63,7 +66,8 @@ mod tests {
             echo chocolate rain
             ```
         "
-        ));
+        ))
+        .unwrap();
 
         // Test that we parse it correctly
         println!("{:?}", runtfile);
@@ -71,7 +75,7 @@ mod tests {
         let command = runtfile.find_command_by_name("rain");
         assert!(command.is_some());
         let command = command.unwrap();
-        assert_eq!(command.script, Script::Bash);
+        assert_eq!(command.lang.as_deref(), Some("sh"));
 
         // Test that we generate the correct CLI
         let cli = compile::build_cli_from_runtfile(&runtfile);

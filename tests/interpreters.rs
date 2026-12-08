@@ -1,0 +1,125 @@
+//! How a code block's language tag is turned into the program that runs it.
+
+use runt::parser::parse;
+use runt::runtfile::Runtfile;
+
+fn interpreter(runtfile: &Runtfile, command: &str) -> Vec<String> {
+    let command = runtfile.find_command_by_name(command).unwrap();
+    runtfile.interpreter_for(command).unwrap()
+}
+
+fn runtfile_with_block(info: &str) -> Runtfile {
+    parse(&format!("# runt\n\n## go\n\n```{info}\ntrue\n```\n")).unwrap()
+}
+
+#[test]
+fn built_in_defaults() {
+    for (info, expected) in [
+        ("bash", "bash"),
+        ("sh", "sh"),
+        ("python", "python3"),
+        ("py", "python3"),
+        ("Python", "python3"),
+        ("javascript", "node"),
+        ("js", "node"),
+        ("ruby", "ruby"),
+        ("rb", "ruby"),
+    ] {
+        let runtfile = runtfile_with_block(info);
+        assert_eq!(interpreter(&runtfile, "go"), [expected], "for `{info}`");
+    }
+}
+
+#[test]
+fn untagged_block_defaults_to_bash() {
+    let runtfile = runtfile_with_block("");
+    let command = runtfile.find_command_by_name("go").unwrap();
+    assert_eq!(command.lang, None);
+    assert_eq!(interpreter(&runtfile, "go"), ["bash"]);
+}
+
+#[test]
+fn info_string_names_the_interpreter() {
+    let runtfile = runtfile_with_block("python uv run python");
+    let command = runtfile.find_command_by_name("go").unwrap();
+    assert_eq!(command.lang.as_deref(), Some("python"));
+    assert_eq!(interpreter(&runtfile, "go"), ["uv", "run", "python"]);
+}
+
+#[test]
+fn front_matter_overrides_the_default() {
+    let runtfile = parse(
+        "---\ninterpreters:\n  python: uv run python\n---\n\n# runt\n\n## go\n\n```python\npass\n```\n",
+    )
+    .unwrap();
+    assert_eq!(runtfile.root_command().name, "runt");
+    assert_eq!(interpreter(&runtfile, "go"), ["uv", "run", "python"]);
+}
+
+#[test]
+fn front_matter_accepts_a_list() {
+    let runtfile = parse(
+        "---\ninterpreters:\n  python: [uv, run, python]\n---\n\n# runt\n\n## go\n\n```python\npass\n```\n",
+    )
+    .unwrap();
+    assert_eq!(interpreter(&runtfile, "go"), ["uv", "run", "python"]);
+}
+
+#[test]
+fn front_matter_and_tags_share_aliases() {
+    // Declared as `py`, used as `python`, and the other way round.
+    for (declared, used) in [("py", "python"), ("python", "py"), ("js", "javascript")] {
+        let runtfile = parse(&format!(
+            "---\ninterpreters:\n  {declared}: custom\n---\n\n# runt\n\n## go\n\n```{used}\n1\n```\n"
+        ))
+        .unwrap();
+        assert_eq!(interpreter(&runtfile, "go"), ["custom"]);
+    }
+}
+
+#[test]
+fn info_string_beats_front_matter() {
+    let runtfile = parse(
+        "---\ninterpreters:\n  python: from-front-matter\n---\n\n# runt\n\n## go\n\n```python from-block\npass\n```\n",
+    )
+    .unwrap();
+    assert_eq!(interpreter(&runtfile, "go"), ["from-block"]);
+}
+
+#[test]
+fn front_matter_can_teach_a_new_language() {
+    let runtfile = parse(
+        "---\ninterpreters:\n  typescript: npx tsx\n---\n\n# runt\n\n## go\n\n```ts\n1\n```\n",
+    )
+    .unwrap();
+    assert_eq!(interpreter(&runtfile, "go"), ["npx", "tsx"]);
+}
+
+#[test]
+fn unknown_language_is_an_error_only_when_resolved() {
+    // Parsing succeeds, so the rest of the Runtfile stays usable.
+    let runtfile = runtfile_with_block("brainfuck");
+    let command = runtfile.find_command_by_name("go").unwrap();
+    let error = runtfile.interpreter_for(command).unwrap_err().to_string();
+    assert!(error.contains("No interpreter is known for `brainfuck`"), "{error}");
+}
+
+#[test]
+fn invalid_front_matter_is_an_error() {
+    for front_matter in [
+        "interpreters: [unclosed",
+        "interpreters: python3",
+        "interpreters:\n  python: 3",
+        "interpreters:\n  python: \"\"",
+    ] {
+        let source = format!("---\n{front_matter}\n---\n\n# runt\n");
+        assert!(parse(&source).is_err(), "accepted: {front_matter}");
+    }
+}
+
+#[test]
+fn front_matter_without_interpreters_is_fine() {
+    let runtfile = parse("---\ntitle: hello\n---\n\n# runt\n").unwrap();
+    assert!(runtfile.interpreters.is_empty());
+    assert_eq!(runtfile.root_command().name, "runt");
+}

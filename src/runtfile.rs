@@ -1,12 +1,23 @@
+use std::collections::HashMap;
+
+use anyhow::{bail, Result};
 use la_arena::{Arena, Idx};
 
 pub const ABOUT: &str = "Run commands defined in a Runtfile.";
+
+/// The language assumed for a code block that has no info string.
+pub const DEFAULT_LANG: &str = "bash";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Command {
     pub name: String,
     pub description: String,
-    pub script: Script,
+    /// The language tag of the code block (the first word of its info
+    /// string), in canonical form. `None` when the block has no tag.
+    pub lang: Option<String>,
+    /// An interpreter given in the code block's info string after the
+    /// language tag. Takes precedence over everything else.
+    pub interpreter: Option<Vec<String>>,
     pub code: String,
     pub level: u8,
     pub subcommands: Vec<Idx<Command>>,
@@ -15,6 +26,8 @@ pub struct Command {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Runtfile {
     pub commands: Arena<Command>,
+    /// Interpreters declared in the front matter, keyed by canonical language.
+    pub interpreters: HashMap<String, Vec<String>>,
 }
 
 impl Runtfile {
@@ -22,13 +35,14 @@ impl Runtfile {
         self.commands.alloc(command)
     }
 
+    /// The command a new heading of this level belongs under: the most
+    /// recent command one level up.
     pub fn find_parent(&self, level: u8) -> Option<Idx<Command>> {
-        for (index, command) in self.commands.iter() {
-            if command.level == level - 1 {
-                return Some(index);
-            }
-        }
-        None
+        self.commands
+            .iter()
+            .rev()
+            .find(|(_, command)| command.level == level - 1)
+            .map(|(index, _)| index)
     }
 
     pub fn command(&self, index: Idx<Command>) -> &Command {
@@ -46,12 +60,77 @@ impl Runtfile {
     pub fn root_command(&self) -> &Command {
         self.commands.iter().next().unwrap().1
     }
+
+    /// Works out the program (and leading arguments) used to run a command.
+    ///
+    /// Precedence: the code block's own info string, then the front matter,
+    /// then the built-in defaults.
+    pub fn interpreter_for(&self, command: &Command) -> Result<Vec<String>> {
+        if let Some(interpreter) = &command.interpreter {
+            return Ok(interpreter.clone());
+        }
+        let lang = command.lang.as_deref().unwrap_or(DEFAULT_LANG);
+        if let Some(interpreter) = self.interpreters.get(lang) {
+            return Ok(interpreter.clone());
+        }
+        if let Some(interpreter) = default_interpreter(lang) {
+            return Ok(interpreter);
+        }
+        bail!(
+            "No interpreter is known for `{lang}` (command `{name}`).\n\
+             Name one after the language in the code block, e.g. ```{lang} my-interpreter,\n\
+             or add it to the front matter of the Runtfile:\n\n\
+             ---\n\
+             interpreters:\n  {lang}: my-interpreter\n\
+             ---",
+            name = command.name,
+        )
+    }
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub enum Script {
-    Bash,
-    Python,
-    Javascript,
-    Ruby,
+/// Folds language aliases and casing into one name, so that `py` and
+/// `Python` both look up the same interpreter.
+pub fn canonical_lang(lang: &str) -> String {
+    let lang = lang.to_lowercase();
+    match lang.as_str() {
+        "py" => "python".to_string(),
+        "js" => "javascript".to_string(),
+        "ts" => "typescript".to_string(),
+        "rb" => "ruby".to_string(),
+        "shell" => "sh".to_string(),
+        _ => lang,
+    }
+}
+
+/// The interpreter used for a (canonical) language when the Runtfile doesn't
+/// say otherwise.
+pub fn default_interpreter(lang: &str) -> Option<Vec<String>> {
+    let program = match lang {
+        "bash" => "bash",
+        "sh" => "sh",
+        "zsh" => "zsh",
+        "fish" => "fish",
+        "python" => "python3",
+        "javascript" => "node",
+        "ruby" => "ruby",
+        "perl" => "perl",
+        "php" => "php",
+        "lua" => "lua",
+        _ => return None,
+    };
+    Some(vec![program.to_string()])
+}
+
+/// The file extension a script in this (canonical) language is saved with.
+/// Unknown languages use the language tag itself.
+pub fn extension(lang: &str) -> &str {
+    match lang {
+        "bash" | "sh" => "sh",
+        "python" => "py",
+        "javascript" => "js",
+        "typescript" => "ts",
+        "ruby" => "rb",
+        "perl" => "pl",
+        _ => lang,
+    }
 }

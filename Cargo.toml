@@ -10,6 +10,8 @@ anyhow = "1.0.79"
 clap = "4.1.1"
 comrak = "0.21"
 la-arena = "0.3.1"
+tempfile = "3.27.0"
+yaml-rust2 = "0.13.2"
 
 
 [dev-dependencies]

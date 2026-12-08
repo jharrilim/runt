@@ -26,32 +26,25 @@ fn build_command(runtfile: &Runtfile, cmd: &Command) -> ClapCommand {
     subcommand
 }
 
-pub fn match_command(
-    runtfile: &Runtfile,
-    matches: &ArgMatches,
-    cmd: &Command,
-) -> (Option<Command>, Option<String>) {
-    let (cmd, sub_matches) = if cmd.name == "runt" {
-        (cmd, matches)
-    } else if let Some(sub_matches) = matches.subcommand_matches(cmd.name.as_str()) {
-        (cmd, sub_matches)
-    } else {
-        return (None, None);
-    };
+/// Finds the command the user asked for, and the argument to pass to it.
+///
+/// The root command is the Runtfile itself (its title is the first heading),
+/// so the top-level matches belong to it whatever it is called.
+pub fn match_command(runtfile: &Runtfile, matches: &ArgMatches) -> (Command, Option<String>) {
+    resolve(runtfile, matches, runtfile.root_command())
+}
 
-    // check if it has any subcommands, and if it does, return the first one that matches
+/// `matches` are the matches for `cmd` itself. Descends into whichever
+/// subcommand was used, and stops at the deepest one.
+fn resolve(runtfile: &Runtfile, matches: &ArgMatches, cmd: &Command) -> (Command, Option<String>) {
     for subcommand_index in cmd.subcommands.iter() {
-        let m = match_command(runtfile, sub_matches, runtfile.command(*subcommand_index));
-        if m.0.is_some() {
-            return m;
+        let subcommand = runtfile.command(*subcommand_index);
+        if let Some(sub_matches) = matches.subcommand_matches(subcommand.name.as_str()) {
+            return resolve(runtfile, sub_matches, subcommand);
         }
     }
-    return (
-        Some(cmd.clone()),
-        sub_matches
-            .try_get_one::<String>("--")
-            .ok()
-            .flatten()
-            .cloned(),
-    );
+    (
+        cmd.clone(),
+        matches.try_get_one::<String>("--").ok().flatten().cloned(),
+    )
 }

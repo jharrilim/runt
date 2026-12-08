@@ -12,7 +12,7 @@ This is a javascript test!
 
 ```javascript
 process.argv.shift(); // node
-process.argv.shift(); // -
+process.argv.shift(); // path to this script
 
 console.log('hello', process.argv.shift());
 ```
