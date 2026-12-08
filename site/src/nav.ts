@@ -14,4 +14,5 @@ export const DOCS = [
   { title: 'Descriptions', path: '/docs/descriptions/' },
   { title: 'Code and interpreters', path: '/docs/interpreters/' },
   { title: 'Arguments', path: '/docs/arguments/' },
+  { title: 'Agent skill', path: '/docs/skill/' },
 ];
