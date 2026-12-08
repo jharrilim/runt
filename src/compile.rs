@@ -20,7 +20,7 @@ fn build_command(runtfile: &Runtfile, cmd: &Command, name: &str) -> ClapCommand 
 
     // The first paragraph is the summary shown in command lists and `-h`;
     // `--help` shows the whole description.
-    if let Some(summary) = cmd.description.split("\n\n").next() {
+    if let Some(summary) = cmd.description.split("\n\n").next().filter(|s| !s.is_empty()) {
         command = command.about(summary.to_string());
     }
     if cmd.description.contains("\n\n") {

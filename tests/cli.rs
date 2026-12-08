@@ -323,3 +323,9 @@ fn a_skipped_heading_level_is_an_error() {
     assert_eq!(run.status, 1);
     assert!(run.stderr.contains("`#### Deep` skips a level"), "{}", run.stderr);
 }
+
+#[test]
+fn help_has_no_blank_line_when_there_is_no_description() {
+    let run = runt(&one_command("bash", "true"), &["--help"]);
+    assert!(run.stdout.starts_with("Usage: runt"), "{:?}", run.stdout);
+}
