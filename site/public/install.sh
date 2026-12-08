@@ -68,6 +68,7 @@ target() {
   case "$os" in
     Linux) say "$arch-unknown-linux-musl" ;;
     Darwin) say "$arch-apple-darwin" ;;
+    MINGW* | MSYS* | CYGWIN*) fail "this script doesn't install on Windows. Download the Windows zip from https://github.com/$REPO/releases/latest and put runt.exe on your PATH." ;;
     *) fail "there is no runt build for $os. You can build it with: cargo install --git https://github.com/$REPO" ;;
   esac
 }

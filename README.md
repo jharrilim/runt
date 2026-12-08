@@ -25,6 +25,12 @@ brew tap jharrilim/runt
 brew install runt
 ```
 
+On Windows, download the `windows` zip from the
+[latest release](https://github.com/jharrilim/runt/releases/latest) and put
+`runt.exe` on your `PATH`. Bash blocks need Git Bash; see the
+[docs](https://josephharrisonlim.com/runt/docs/running/#windows) for the
+other differences.
+
 From source, anywhere with Rust:
 
 ```sh

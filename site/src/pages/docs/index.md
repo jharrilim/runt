@@ -23,6 +23,8 @@ brew tap jharrilim/runt
 brew install runt
 ```
 
+On Windows, download the `windows` zip from the [latest release](https://github.com/jharrilim/runt/releases/latest) and put `runt.exe` somewhere on your `PATH`. Windows support is new and has some limits; see [Running runt](./running/#windows).
+
 Or build it from source with [Cargo](https://doc.rust-lang.org/cargo/):
 
 ```sh

@@ -100,6 +100,19 @@ Help and error messages are coloured when runt is writing to a terminal, and pla
 
 This only applies to what runt itself prints. Whatever your scripts print is passed through untouched.
 
+## Windows
+
+runt runs on Windows, with some differences from macOS and Linux:
+
+- **Bash blocks need a bash.** Git for Windows provides one. Run runt from Git Bash, or make sure Git's `bash` comes before the Windows system directories on your `PATH`; the `bash.exe` there is the WSL launcher, which can't read the script runt gives it.
+- **Python blocks run with `python`**, since Windows installs of Python have no `python3`.
+- **PowerShell and cmd blocks aren't supported yet.**
+- **Variable names ignore case on Windows.** If a command declares an argument named `file` or `invocation-dir`, its variable takes the place of `RUNT_FILE` or `RUNT_INVOCATION_DIR` for that command.
+- **Completions are for bash, zsh and fish only**, so there are none for PowerShell.
+- **Ctrl-C isn't handled specially.** runt stops along with the script and doesn't report an interrupt status.
+
+If you use WSL, install the Linux build inside it and none of this applies.
+
 ## Other options
 
 | Option            | What it does                                         |

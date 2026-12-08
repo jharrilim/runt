@@ -1,7 +1,8 @@
 name: Release
 
-# Pushing a tag like v1.2.3 builds runt for every platform, publishes a
-# GitHub release with the binaries, and updates the Homebrew formula.
+# Pushing a tag like v1.2.3 builds runt for macOS, Linux and Windows,
+# publishes a GitHub release with the binaries, and updates the Homebrew
+# formula.
 #
 # A pull request that changes this workflow or the formula template runs
 # the builds only, as a rehearsal: nothing is published.
@@ -35,6 +36,8 @@ jobs:
             os: ubuntu-latest
           - target: aarch64-unknown-linux-musl
             os: ubuntu-24.04-arm
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
     steps:
       - uses: actions/checkout@v7
 
@@ -58,14 +61,24 @@ jobs:
         # Every runner can run the binary it built, except the Intel Mac
         # build, which is cross-compiled on Apple Silicon.
         if: matrix.target != 'x86_64-apple-darwin'
+        shell: bash
         run: target/${{ matrix.target }}/release/runt --version
 
       - name: Package
         shell: bash
         run: |
           version="$(cargo metadata --no-deps --format-version 1 --locked | jq -r '.packages[0].version')"
-          archive="runt-v$version-${{ matrix.target }}.tar.gz"
-          tar -czf "$archive" -C "target/${{ matrix.target }}/release" runt -C "$PWD" LICENSE
+          name="runt-v$version-${{ matrix.target }}"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # A zip with runt.exe and the licence at its top level.
+            archive="$name.zip"
+            mkdir package
+            cp "target/${{ matrix.target }}/release/runt.exe" LICENSE package/
+            (cd package && 7z a "../$archive" runt.exe LICENSE)
+          else
+            archive="$name.tar.gz"
+            tar -czf "$archive" -C "target/${{ matrix.target }}/release" runt -C "$PWD" LICENSE
+          fi
           echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v7
@@ -91,7 +104,7 @@ jobs:
 
       - name: Write checksums
         working-directory: dist
-        run: sha256sum runt-*.tar.gz | tee checksums.txt
+        run: sha256sum runt-*.tar.gz runt-*.zip | tee checksums.txt
 
       - name: Create the GitHub release
         env:

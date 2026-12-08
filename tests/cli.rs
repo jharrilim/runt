@@ -47,6 +47,9 @@ fn one_command(info: &str, code: &str) -> String {
     format!("# runt\n\n## go\n\n```{info}\n{code}\n```\n")
 }
 
+/// What runt runs a `python` block with on this platform.
+const PYTHON: &str = if cfg!(windows) { "python" } else { "python3" };
+
 fn installed(program: &str) -> bool {
     Command::new(program)
         .arg("--version")
@@ -162,8 +165,8 @@ fn invalid_front_matter_fails() {
 
 #[test]
 fn python_block_runs_with_python3() {
-    if !installed("python3") {
-        eprintln!("skipped: python3 is not installed");
+    if !installed(PYTHON) {
+        eprintln!("skipped: {PYTHON} is not installed");
         return;
     }
     let run = runt(&one_command("python", "import sys\nprint('Hello', sys.argv[1])"), &["go", "py"]);
@@ -512,8 +515,8 @@ fn variadic_values_are_arguments_and_one_per_line_in_the_variable() {
 
 #[test]
 fn declared_arguments_reach_other_languages() {
-    if !installed("python3") {
-        eprintln!("skipped: python3 is not installed");
+    if !installed(PYTHON) {
+        eprintln!("skipped: {PYTHON} is not installed");
         return;
     }
     let runtfile = "# runt\n\n## Go\n\n- `name`: who\n- `--loud`: shout\n\n```python\nimport os, sys\nprint(os.environ['runt_name'], os.environ.get('runt_loud'), sys.argv[1:])\n```\n";
@@ -622,8 +625,8 @@ fn several_code_blocks_run_in_order() {
 
 #[test]
 fn code_blocks_can_be_in_different_languages() {
-    if !installed("python3") {
-        eprintln!("skipped: python3 is not installed");
+    if !installed(PYTHON) {
+        eprintln!("skipped: {PYTHON} is not installed");
         return;
     }
     let runtfile = "# runt\n\n## Go\n\n- `name`: who\n\n```bash\necho \"bash $runt_name\"\n```\n\n```python\nimport os\nprint('python', os.environ['runt_name'])\n```\n";
