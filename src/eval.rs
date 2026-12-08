@@ -9,6 +9,11 @@ use crate::compile::Invocation;
 use crate::locate::Location;
 use crate::runtfile::extension;
 
+/// The variable holding the full path of the Runtfile in use.
+pub const RUNTFILE: &str = "RUNTFILE";
+/// The variable holding the directory runt was called from.
+pub const RUNTFILE_INVOCATION_DIR: &str = "RUNTFILE_INVOCATION_DIR";
+
 /// The interpreter for a block couldn't be started.
 #[derive(Debug)]
 pub struct SpawnFailure {
@@ -45,8 +50,9 @@ impl std::error::Error for SpawnFailure {}
 /// ```
 ///
 /// The script runs in the Runtfile's directory. Declared arguments are also
-/// set as `runt_<name>` environment variables, alongside `RUNT_FILE` (the
-/// Runtfile's path) and `RUNT_INVOCATION_DIR` (where runt was called from).
+/// set as `runt_<name>` environment variables, alongside `RUNTFILE` (the
+/// Runtfile's path) and `RUNTFILE_INVOCATION_DIR` (where runt was called
+/// from).
 /// Stdin, stdout and stderr are inherited, so the script can talk to the
 /// terminal directly.
 pub fn run(
@@ -81,25 +87,11 @@ pub fn run(
         .current_dir(&location.dir);
 
     // Scripts are also told which Runtfile this is and where runt was called
-    // from. On Windows, variable names ignore case, so an argument the
-    // command declares as `file` is the same variable as RUNT_FILE; there
-    // the command's own argument is the one that is set.
-    let declared = |name: &str| {
-        cfg!(windows)
-            && invocation
-                .env
-                .iter()
-                .map(|(declared, _)| declared)
-                .chain(&invocation.unset)
-                .any(|declared| declared.eq_ignore_ascii_case(name))
-    };
-    if !declared("RUNT_FILE") {
-        command.env("RUNT_FILE", &location.file);
-    }
-    if !declared("RUNT_INVOCATION_DIR") {
-        if let Ok(invoked_from) = std::env::current_dir() {
-            command.env("RUNT_INVOCATION_DIR", invoked_from);
-        }
+    // from. Neither name can be a declared argument's variable: those all
+    // start with `runt_`, and Windows ignores case in variable names.
+    command.env(RUNTFILE, &location.file);
+    if let Ok(invoked_from) = std::env::current_dir() {
+        command.env(RUNTFILE_INVOCATION_DIR, invoked_from);
     }
 
     for name in &invocation.unset {

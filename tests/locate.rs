@@ -28,7 +28,7 @@ fn runt_in(dir: &Path, args: &[&str]) -> Run {
 /// A Runtfile whose `where` command reports what it was given.
 fn runtfile(label: &str) -> String {
     format!(
-        "# {label}\n\n## Where\n\n```bash\necho \"{label}\"\ncygpath -w \"$PWD\" 2>/dev/null || pwd -P\necho \"$RUNT_FILE\"\necho \"$RUNT_INVOCATION_DIR\"\n```\n"
+        "# {label}\n\n## Where\n\n```bash\necho \"{label}\"\ncygpath -w \"$PWD\" 2>/dev/null || pwd -P\necho \"$RUNTFILE\"\necho \"$RUNTFILE_INVOCATION_DIR\"\n```\n"
     )
 }
 
@@ -196,12 +196,19 @@ fn a_commands_own_file_option_is_left_alone() {
     let (_keep, root) = sandbox();
     fs::write(
         root.join("Runtfile"),
-        "# runt\n\n## Send\n\n- `--file <path>`: what to send\n\n```bash\necho \"sending $runt_file\"\n```\n",
+        "# runt\n\n## Send\n\n- `--file <path>`: what to send\n- `--invocation-dir <dir>`: where from\n\n```bash\necho \"sending $runt_file from $runt_invocation_dir\"\necho \"$RUNTFILE\"\n```\n",
     )
     .unwrap();
 
-    let run = runt_in(&root, &["send", "--file", "report.pdf"]);
-    assert_eq!(run.stdout, "sending report.pdf\n", "{}", run.stderr);
+    // The command's arguments and runt's own variables are separate, on
+    // every platform, including Windows where variable names ignore case.
+    let run = runt_in(&root, &["send", "--file", "report.pdf", "--invocation-dir", "here"]);
+    assert_eq!(
+        lines(&run),
+        ["sending report.pdf from here", root.join("Runtfile").to_str().unwrap()],
+        "{}",
+        run.stderr
+    );
 }
 
 #[test]

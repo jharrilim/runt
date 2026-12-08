@@ -19,7 +19,7 @@ Things to expect:
 
 - The command's stdin, stdout, stderr and exit code are passed straight through. A failing script makes `runt` fail with the same exit code. runt's own statuses follow shell conventions: 1 for a missing or unreadable Runtfile, 2 for a usage error, 127 when a block's interpreter isn't installed, and 128 plus the signal number when a signal ended the script.
 - A command with no code block is a group. Running it prints its subcommands and exits with status 2.
-- Scripts run in the directory the Runtfile is in, wherever `runt` was called from. `$RUNT_INVOCATION_DIR` holds the directory it was called from, and `$RUNT_FILE` the Runtfile's path.
+- Scripts run in the directory the Runtfile is in, wherever `runt` was called from. `$RUNTFILE_INVOCATION_DIR` holds the directory it was called from, and `$RUNTFILE` the Runtfile's path.
 
 If `runt` is not installed, tell the user rather than installing it unasked. The install commands are:
 

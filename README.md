@@ -68,8 +68,8 @@ use a specific file, put `--file` first:
 runt --file ../shared/tasks.md deploy
 ```
 
-Scripts run in the directory their Runtfile is in. `$RUNT_INVOCATION_DIR`
-holds the directory runt was called from, and `$RUNT_FILE` the Runtfile's
+Scripts run in the directory their Runtfile is in. `$RUNTFILE_INVOCATION_DIR`
+holds the directory runt was called from, and `$RUNTFILE` the Runtfile's
 path.
 
 Help and errors are coloured in a terminal and plain when piped. Set
