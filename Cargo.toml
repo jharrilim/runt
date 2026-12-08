@@ -11,8 +11,11 @@ homepage = "https://josephharrisonlim.com/runt/"
 
 [dependencies]
 anyhow = "1.0.79"
-clap = "4.1.1"
-comrak = "0.21"
+# "string" lets command and argument names come from the Runtfile at run time.
+clap = { version = "4.1.1", features = ["string"] }
+# Only the Markdown parser is needed. The default features add a syntax
+# highlighter whose C dependency (oniguruma) fails to build with newer GCC.
+comrak = { version = "0.21", default-features = false }
 la-arena = "0.3.1"
 tempfile = "3.27.0"
 yaml-rust2 = "0.13.2"
