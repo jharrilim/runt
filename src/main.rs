@@ -25,13 +25,14 @@ pub(crate) fn run(runtfile_source: Option<String>) -> Result<ExitCode> {
         let runtfile = parse(&runtfile)?;
         let cli = build_cli_from_runtfile(&runtfile);
         let matches = cli.get_matches();
-        let (cmd, args) = match_command(&runtfile, &matches);
+        let invocation = match_command(&runtfile, &matches);
+        let cmd = &invocation.command;
         if cmd.code.is_empty() {
             bail!("The command `{}` has no code block to run.", cmd.name);
         }
-        let interpreter = runtfile.interpreter_for(&cmd)?;
+        let interpreter = runtfile.interpreter_for(cmd)?;
         let lang = cmd.lang.as_deref().unwrap_or(DEFAULT_LANG);
-        let status = eval::run(&interpreter, lang, &cmd.code, &args)?;
+        let status = eval::run(&interpreter, lang, &cmd.code, &invocation)?;
         // A script killed by a signal has no exit code; report it as a failure.
         let code = status.code().unwrap_or(1);
         Ok(ExitCode::from(u8::try_from(code).unwrap_or(1)))

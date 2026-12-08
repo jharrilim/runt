@@ -6,6 +6,7 @@ use comrak::{parse_document, Arena as TypedArena, ComrakOptions};
 use la_arena::{Arena, Idx};
 use yaml_rust2::{Yaml, YamlLoader};
 
+use crate::args::{check_together, parse_declaration};
 use crate::runtfile::{canonical_lang, Command, Runtfile};
 
 const FRONT_MATTER_DELIMITER: &str = "---";
@@ -96,7 +97,36 @@ pub fn parse(input: &str) -> Result<Runtfile> {
                 let interpreter: Vec<String> = words.map(String::from).collect();
                 cmd.interpreter = (!interpreter.is_empty()).then_some(interpreter);
             }
+            NodeValue::List(_) => {
+                for item in node.children() {
+                    let Some((declaration, help)) = declaration_in(item) else {
+                        continue;
+                    };
+                    let cmd = runtfile.command_mut(cmd_idx);
+                    let spec = parse_declaration(&declaration, &help).map_err(|reason| {
+                        anyhow!(
+                            "Can't read the argument `{declaration}` of `{}`: {reason}.",
+                            display_name(cmd)
+                        )
+                    })?;
+                    cmd.args.push(spec);
+                }
+            }
             _ => (),
+        }
+    }
+
+    for (_, cmd) in runtfile.commands.iter() {
+        if cmd.args.is_empty() {
+            continue;
+        }
+        check_together(&cmd.args)
+            .map_err(|reason| anyhow!("In the arguments of `{}`: {reason}.", display_name(cmd)))?;
+        if cmd.code.is_empty() {
+            bail!(
+                "`{}` declares arguments but has no code block to pass them to.",
+                display_name(cmd)
+            );
         }
     }
 
@@ -114,6 +144,7 @@ fn new_command(level: u8) -> Command {
         lang: None,
         interpreter: None,
         code: String::new(),
+        args: vec![],
         level,
         subcommands: vec![],
     }
@@ -162,6 +193,57 @@ fn parse_front_matter(source: &str) -> Result<HashMap<String, Vec<String>>> {
     }
 
     Ok(interpreters)
+}
+
+/// How a command is referred to in an error message.
+fn display_name(cmd: &Command) -> &str {
+    if cmd.name.is_empty() {
+        "the Runtfile"
+    } else {
+        &cmd.name
+    }
+}
+
+/// If a list item declares an argument, its declaration and help text.
+///
+/// An item declares an argument when it starts with inline code that is
+/// either followed by a colon or is the whole item:
+///
+/// ```text
+/// - `--tag <tag>`: image tag to deploy
+/// - `--dry-run`
+/// ```
+///
+/// Anything else, such as "`npm` must be installed", is an ordinary note.
+fn declaration_in<'a>(item: &'a AstNode<'a>) -> Option<(String, String)> {
+    let mut blocks = item.children();
+    let paragraph = blocks.next()?;
+    if !matches!(paragraph.data.borrow().value, NodeValue::Paragraph) {
+        return None;
+    }
+
+    let mut inlines = paragraph.children();
+    let declaration = match &inlines.next()?.data.borrow().value {
+        NodeValue::Code(code) => code.literal.clone(),
+        _ => return None,
+    };
+
+    let mut rest = String::new();
+    for inline in inlines {
+        match &inline.data.borrow().value {
+            NodeValue::Text(literal) => rest.push_str(literal),
+            NodeValue::Code(code) => rest.push_str(&code.literal),
+            NodeValue::SoftBreak | NodeValue::LineBreak => rest.push(' '),
+            _ => collect_text(inline, &mut rest),
+        }
+    }
+
+    if rest.trim().is_empty() {
+        // The code is the whole first line; it must be the whole item too.
+        return blocks.next().is_none().then_some((declaration, String::new()));
+    }
+    let help = rest.trim_start().strip_prefix(':')?;
+    Some((declaration, help.trim().to_string()))
 }
 
 /// The plain text of a heading or paragraph, with any formatting (links,

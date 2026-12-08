@@ -58,4 +58,6 @@ Write descriptions so they read well both on GitHub and in a terminal.
 
 ## What is ignored
 
-Only paragraphs and code blocks are read. Lists, tables, images and block quotes under a heading are skipped, so you are free to use them for notes that belong in the document but not in the help.
+Only paragraphs and code blocks are read as the description and the script. Tables, images and block quotes under a heading are skipped, so you are free to use them for notes that belong in the document but not in the help.
+
+Lists are skipped too, unless an item [declares an argument](../arguments/).

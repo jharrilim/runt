@@ -3,6 +3,8 @@ use std::collections::HashMap;
 use anyhow::{bail, Result};
 use la_arena::{Arena, Idx};
 
+use crate::args::ArgSpec;
+
 pub const ABOUT: &str = "Run commands defined in a Runtfile.";
 
 /// The version of runt itself, as shown by `runt --version`.
@@ -22,6 +24,9 @@ pub struct Command {
     /// language tag. Takes precedence over everything else.
     pub interpreter: Option<Vec<String>>,
     pub code: String,
+    /// The arguments declared in lists under the heading. When there are
+    /// none, everything on the command line is passed to the script as is.
+    pub args: Vec<ArgSpec>,
     pub level: u8,
     pub subcommands: Vec<Idx<Command>>,
 }

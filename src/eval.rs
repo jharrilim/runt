@@ -3,6 +3,7 @@ use std::process::{Command, ExitStatus};
 
 use anyhow::{Context, Result};
 
+use crate::compile::Invocation;
 use crate::runtfile::extension;
 
 /// Runs `code` with the given interpreter.
@@ -14,9 +15,15 @@ use crate::runtfile::extension;
 /// <interpreter...> <file> [args...]
 /// ```
 ///
+/// Declared arguments are also set as `runt_<name>` environment variables.
 /// Stdin, stdout and stderr are inherited, so the script can talk to the
 /// terminal directly.
-pub fn run(interpreter: &[String], lang: &str, code: &str, args: &[String]) -> Result<ExitStatus> {
+pub fn run(
+    interpreter: &[String],
+    lang: &str,
+    code: &str,
+    invocation: &Invocation,
+) -> Result<ExitStatus> {
     let (program, program_args) = interpreter
         .split_first()
         .context("The interpreter for this command is empty.")?;
@@ -30,10 +37,16 @@ pub fn run(interpreter: &[String], lang: &str, code: &str, args: &[String]) -> R
     script.flush()?;
 
     // `script` is removed when it goes out of scope, after the child exits.
-    Command::new(program)
+    let mut command = Command::new(program);
+    command
         .args(program_args)
         .arg(script.path())
-        .args(args)
+        .args(&invocation.args)
+        .envs(invocation.env.iter().map(|(name, value)| (name, value)));
+    for name in &invocation.unset {
+        command.env_remove(name);
+    }
+    command
         .status()
         .with_context(|| format!("Couldn't run `{}`. Is it installed?", interpreter.join(" ")))
 }

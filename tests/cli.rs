@@ -365,3 +365,147 @@ fn no_runtfile_shows_help_with_a_warning() {
     assert!(output.status.success());
     assert!(String::from_utf8(output.stdout).unwrap().contains("A Runtfile wasn't detected"));
 }
+
+// ---- declared arguments ----
+
+const DEPLOY: &str = r#"# runt
+
+## Deploy
+
+Ship the current branch.
+
+- `env`: where to deploy to
+- `[count: int = 1]`: how many copies
+- `--tag <tag = latest>`: image tag to deploy
+- `--region <us|eu>`: which region
+- `-n, --dry-run`: print what would happen
+- `npm` must be installed
+
+```bash
+echo "env=$runt_env count=$runt_count tag=$runt_tag region=${runt_region-unset} dry=${runt_dry_run-unset} argv=[$*]"
+```
+"#;
+
+#[test]
+fn declared_arguments_arrive_as_prefixed_variables() {
+    let run = runt(DEPLOY, &["deploy", "prod", "3", "--tag", "v2", "--region", "eu", "-n"]);
+    assert_eq!(run.status, 0, "{}", run.stderr);
+    assert_eq!(run.stdout, "env=prod count=3 tag=v2 region=eu dry=true argv=[prod 3]\n");
+}
+
+#[test]
+fn defaults_are_filled_in_and_absent_values_are_unset() {
+    let run = runt(DEPLOY, &["deploy", "prod"]);
+    assert_eq!(run.stdout, "env=prod count=1 tag=latest region=unset dry=unset argv=[prod 1]\n", "{}", run.stderr);
+}
+
+#[test]
+fn options_can_come_before_positionals_and_use_equals() {
+    let run = runt(DEPLOY, &["deploy", "--tag=v3", "--dry-run", "prod"]);
+    assert_eq!(run.stdout, "env=prod count=1 tag=v3 region=unset dry=true argv=[prod 1]\n", "{}", run.stderr);
+}
+
+#[test]
+fn an_inherited_variable_cannot_pose_as_an_argument() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("Runtfile"), DEPLOY).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_runt"))
+        .args(["deploy", "prod"])
+        .env("runt_region", "from-the-shell")
+        .env("runt_dry_run", "true")
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        "env=prod count=1 tag=latest region=unset dry=unset argv=[prod 1]\n"
+    );
+}
+
+#[test]
+fn declared_arguments_are_validated_before_the_script_runs() {
+    for (args, expected) in [
+        (&["deploy"][..], "required arguments were not provided"),
+        (&["deploy", "prod", "many"][..], "`many` is not a whole number"),
+        (&["deploy", "prod", "--region", "asia"][..], "possible values: us, eu"),
+        (&["deploy", "prod", "--bogus"][..], "unexpected argument '--bogus'"),
+        (&["deploy", "prod", "1", "extra"][..], "unexpected argument 'extra'"),
+    ] {
+        let run = runt(DEPLOY, args);
+        assert_eq!(run.status, 2, "{args:?}");
+        assert_eq!(run.stdout, "", "{args:?} ran the script");
+        assert!(run.stderr.contains(expected), "{args:?} gave: {}", run.stderr);
+    }
+}
+
+#[test]
+fn extra_arguments_go_through_after_a_double_dash() {
+    let run = runt(DEPLOY, &["deploy", "prod", "--", "--bogus", "x"]);
+    assert_eq!(run.stdout, "env=prod count=1 tag=latest region=unset dry=unset argv=[prod 1 --bogus x]\n", "{}", run.stderr);
+}
+
+#[test]
+fn negative_numbers_are_values_not_flags() {
+    let run = runt(DEPLOY, &["deploy", "prod", "-5"]);
+    assert_eq!(run.stdout, "env=prod count=-5 tag=latest region=unset dry=unset argv=[prod -5]\n", "{}", run.stderr);
+}
+
+#[test]
+fn help_lists_declared_arguments() {
+    let run = runt(DEPLOY, &["deploy", "--help"]);
+    assert_eq!(run.status, 0);
+    for expected in [
+        "Usage: runt deploy [OPTIONS] <env> [count]",
+        "<env>      where to deploy to",
+        "how many copies [default: 1]",
+        "--tag <tag>        image tag to deploy [default: latest]",
+        "--region <region>  which region [possible values: us, eu]",
+        "-n, --dry-run          print what would happen",
+    ] {
+        assert!(run.stdout.contains(expected), "missing {expected:?} in:\n{}", run.stdout);
+    }
+    assert!(!run.stdout.contains("npm"), "{}", run.stdout);
+}
+
+#[test]
+fn variadic_values_are_arguments_and_one_per_line_in_the_variable() {
+    let runtfile = "# runt\n\n## Send\n\n- `files...`: files to send\n\n```bash\nprintf '[%s]' \"$@\"; echo; echo \"$runt_files\"\n```\n";
+    let run = runt(runtfile, &["send", "a", "b c", "d"]);
+    assert_eq!(run.stdout, "[a][b c][d]\na\nb c\nd\n", "{}", run.stderr);
+
+    let none = runt(runtfile, &["send"]);
+    assert_eq!(none.status, 2);
+}
+
+#[test]
+fn declared_arguments_reach_other_languages() {
+    if !installed("python3") {
+        eprintln!("skipped: python3 is not installed");
+        return;
+    }
+    let runtfile = "# runt\n\n## Go\n\n- `name`: who\n- `--loud`: shout\n\n```python\nimport os, sys\nprint(os.environ['runt_name'], os.environ.get('runt_loud'), sys.argv[1:])\n```\n";
+    let run = runt(runtfile, &["go", "ada", "--loud"]);
+    assert_eq!(run.stdout, "ada true ['ada']\n", "{}", run.stderr);
+}
+
+#[test]
+fn a_command_with_arguments_can_still_have_subcommands() {
+    let runtfile = "# runt\n\n## Build\n\n- `target`: what to build\n\n```bash\necho \"build $runt_target\"\n```\n\n### Docs\n\n```bash\necho docs\n```\n";
+    assert_eq!(runt(runtfile, &["build", "web"]).stdout, "build web\n");
+    let docs = runt(runtfile, &["build", "docs"]);
+    assert_eq!(docs.stdout, "docs\n", "{}", docs.stderr);
+}
+
+#[test]
+fn commands_without_declarations_still_pass_everything_through() {
+    let runtfile = "# runt\n\n## Go\n\n- just a note\n- `make` must be installed\n\n```bash\nprintf '[%s]' \"$@\"\n```\n";
+    let run = runt(runtfile, &["go", "--anything", "x"]);
+    assert_eq!(run.stdout, "[--anything][x]", "{}", run.stderr);
+}
+
+#[test]
+fn a_bad_declaration_is_reported_with_its_command() {
+    let run = runt("# runt\n\n## Go\n\n- `<n: integer>`: how many\n\n```bash\ntrue\n```\n", &["--help"]);
+    assert_eq!(run.status, 1);
+    assert!(run.stderr.contains("Can't read the argument `<n: integer>` of `go`"), "{}", run.stderr);
+}

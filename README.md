@@ -37,10 +37,6 @@ Running `runt` on its own, or a command that only groups other commands,
 prints the list of commands available there. Add `--help` to any command
 to see its full description.
 
-## Todo
-
-- Setup some syntax for declaring arguments, probably using lists
-
 ## Runtfile
 
 The Runtfile consists of three parts:
@@ -181,3 +177,48 @@ interpreters:
 A command on a code block wins over the front matter, which wins over the
 defaults. A block in a language with no interpreter fails when you run it,
 with a message telling you how to add one.
+
+### Arguments
+
+With nothing declared, everything after the command name is passed to the
+script as it is.
+
+To name, check and document a command's arguments, declare them in a list
+under its heading. An item that starts with inline code followed by a
+colon declares one argument, and the rest of the item is its help text:
+
+````markdown
+## Deploy
+
+Ship the current branch.
+
+- `env`: where to deploy to
+- `[count: int = 1]`: how many copies
+- `--tag <tag = latest>`: image tag to deploy
+- `--region <us|eu>`: which region
+- `-n, --dry-run`: print what would happen
+
+```bash
+echo "Deploying $runt_tag to $runt_env"
+```
+````
+
+Each one reaches the script as an environment variable named `runt_` plus
+its name (`--dry-run` is `$runt_dry_run`). Flags are `true` when passed and
+unset otherwise. Positionals are passed in order as well, so `$1` still
+works.
+
+| Declaration                 | Meaning                              |
+| --------------------------- | ------------------------------------ |
+| `env`                       | required positional                  |
+| `[region]`                  | optional positional                  |
+| `files...`                  | one or more positionals, must be last |
+| `--dry-run`, `-n, --dry-run` | flag                                |
+| `--tag <tag>`               | option that takes a value            |
+| `<count: int>`              | a whole number (`number` for any)    |
+| `<env: staging\|prod>`      | one of the listed choices            |
+| `--tag <tag = latest>`      | a default, which makes it optional   |
+
+Values are checked before the script runs and are never changed. Once a
+command declares arguments, anything else on the command line is an error;
+put extra arguments after `--` to pass them through.
