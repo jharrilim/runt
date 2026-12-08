@@ -42,11 +42,22 @@ pub(crate) fn run(runtfile_source: Option<String>) -> Result<ExitCode> {
             ABOUT
         );
         let mut cli = ClapCommand::new("runt").version(VERSION).about(warning);
-        // `runt --version` should work anywhere. Anything else gets the help,
-        // since there are no commands to run.
+        // `runt --version` and `runt --help` work anywhere, and so does bare
+        // `runt`. Asking for a command is an error: there are none to run.
         if let Err(error) = cli.clone().try_get_matches() {
-            if error.kind() == ErrorKind::DisplayVersion {
-                error.exit();
+            match error.kind() {
+                ErrorKind::DisplayVersion => error.exit(),
+                ErrorKind::DisplayHelp => {}
+                _ => {
+                    let asked: Vec<String> = std::env::args().skip(1).collect();
+                    bail!(
+                        "A Runtfile wasn't detected in the current directory, \
+                         so `runt {}` has nothing to run.\n\
+                         runt looks for a file named `Runtfile` or `Runtfile.md` \
+                         in the directory it is run from.",
+                        asked.join(" ")
+                    );
+                }
             }
         }
         cli.print_help()?;

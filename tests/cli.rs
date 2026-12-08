@@ -354,16 +354,34 @@ fn version_works_without_a_runtfile() {
     );
 }
 
-#[test]
-fn no_runtfile_shows_help_with_a_warning() {
+fn runt_without_a_runtfile(args: &[&str]) -> Run {
     let dir = tempfile::tempdir().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_runt"))
-        .arg("build")
+    Command::new(env!("CARGO_BIN_EXE_runt"))
+        .args(args)
         .current_dir(dir.path())
         .output()
-        .unwrap();
-    assert!(output.status.success());
-    assert!(String::from_utf8(output.stdout).unwrap().contains("A Runtfile wasn't detected"));
+        .unwrap()
+        .into()
+}
+
+#[test]
+fn no_runtfile_shows_help_with_a_warning() {
+    for args in [&[][..], &["--help"][..], &["-h"][..]] {
+        let run = runt_without_a_runtfile(args);
+        assert_eq!(run.status, 0, "{args:?}: {}", run.stderr);
+        assert!(run.stdout.contains("A Runtfile wasn't detected"), "{args:?}: {}", run.stdout);
+    }
+}
+
+#[test]
+fn asking_for_a_command_without_a_runtfile_fails() {
+    for args in [&["build"][..], &["db", "seed", "50"][..], &["--release"][..]] {
+        let run = runt_without_a_runtfile(args);
+        assert_eq!(run.status, 1, "{args:?}");
+        assert_eq!(run.stdout, "", "{args:?}");
+        assert!(run.stderr.contains("A Runtfile wasn't detected"), "{args:?}: {}", run.stderr);
+        assert!(run.stderr.contains(&format!("`runt {}`", args.join(" "))), "{args:?}: {}", run.stderr);
+    }
 }
 
 // ---- declared arguments ----

@@ -136,7 +136,7 @@ Because anything after the language is read as a command, do not put other attri
 
 ## When something goes wrong
 
-- **"A Runtfile wasn't detected"**: you are not in the directory that holds the Runtfile.
+- **"A Runtfile wasn't detected"** (exit status 1 when a command was asked for): you are not in the directory that holds the Runtfile.
 - **"No interpreter is known for `<language>`"**: add the language to the front matter, or name an interpreter on that block.
 - **"Couldn't run `<program>`"**: the interpreter is not installed or not on `PATH`.
 - **"only have one `#` title"** or **"skips a level"**: fix the heading levels as described under Rules.

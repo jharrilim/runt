@@ -222,3 +222,7 @@ works.
 Values are checked before the script runs and are never changed. Once a
 command declares arguments, anything else on the command line is an error;
 put extra arguments after `--` to pass them through.
+
+## License
+
+[MIT](./LICENSE)
