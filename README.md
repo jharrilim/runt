@@ -14,6 +14,15 @@ brew tap jharrilim/runt
 brew install runt
 ```
 
+## Agent skill
+
+This repo includes a skill that teaches coding agents how to run and write
+Runtfiles. Install it with the [skills](https://skills.sh) CLI:
+
+```sh
+npx skills add jharrilim/runt
+```
+
 ## Usage
 
 To use runt, pass the name of a command to the runt command. Anything
