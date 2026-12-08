@@ -77,16 +77,31 @@ pub fn run(
         .args(program_args)
         .arg(&*script)
         .args(&invocation.args)
-        // Scripts run beside their Runtfile wherever runt was called from,
-        // and are told where that was.
-        .current_dir(&location.dir)
-        .env("RUNT_FILE", &location.file);
-    if let Ok(invoked_from) = std::env::current_dir() {
-        command.env("RUNT_INVOCATION_DIR", invoked_from);
+        // Scripts run beside their Runtfile wherever runt was called from.
+        .current_dir(&location.dir);
+
+    // Scripts are also told which Runtfile this is and where runt was called
+    // from. On Windows, variable names ignore case, so an argument the
+    // command declares as `file` is the same variable as RUNT_FILE; there
+    // the command's own argument is the one that is set.
+    let declared = |name: &str| {
+        cfg!(windows)
+            && invocation
+                .env
+                .iter()
+                .map(|(declared, _)| declared)
+                .chain(&invocation.unset)
+                .any(|declared| declared.eq_ignore_ascii_case(name))
+    };
+    if !declared("RUNT_FILE") {
+        command.env("RUNT_FILE", &location.file);
     }
-    // Declared arguments are set last so that they win. On Windows, where
-    // variable names ignore case, an argument named `file` is the same
-    // variable as RUNT_FILE, and the command's own argument matters more.
+    if !declared("RUNT_INVOCATION_DIR") {
+        if let Ok(invoked_from) = std::env::current_dir() {
+            command.env("RUNT_INVOCATION_DIR", invoked_from);
+        }
+    }
+
     for name in &invocation.unset {
         command.env_remove(name);
     }

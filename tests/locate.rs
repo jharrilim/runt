@@ -52,7 +52,7 @@ fn lines(run: &Run) -> Vec<&str> {
 #[test]
 fn finds_the_runtfile_in_a_directory_above() {
     let (_keep, root) = sandbox();
-    let deep = root.join("a/b");
+    let deep = root.join("a").join("b");
     fs::create_dir_all(&deep).unwrap();
     fs::write(root.join("Runtfile"), runtfile("project")).unwrap();
 
