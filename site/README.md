@@ -1,41 +1,14 @@
-# Website
+# runt site
 
-This website is built using [Docusaurus 2](https://docusaurus.io/), a modern static website generator.
+The website for runt, built with [Astro](https://astro.build/).
 
-### Installation
-
-```
-$ yarn
-```
-
-### Local Development
-
-```
-$ yarn start
+```sh
+npm install
+npm run dev      # local preview at http://localhost:4321/runt/
+npm run build    # static site in dist/
+npm run deploy   # build, then publish dist/ to the gh-pages branch
 ```
 
-This command starts a local development server and opens up a browser window. Most changes are reflected live without having to restart the server.
-
-### Build
-
-```
-$ yarn build
-```
-
-This command generates static content into the `build` directory and can be served using any static contents hosting service.
-
-### Deployment
-
-Using SSH:
-
-```
-$ USE_SSH=true yarn deploy
-```
-
-Not using SSH:
-
-```
-$ GIT_USER=<Your GitHub username> yarn deploy
-```
-
-If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
+- `src/pages/index.astro` is the homepage.
+- `src/pages/docs/*.md` are the docs pages. Add a new one to `src/nav.ts` to put it in the sidebar.
+- `public/logo.svg` is the logo; `src/components/Kitten.astro` is the same kitten without its terminal.

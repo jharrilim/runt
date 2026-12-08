@@ -1,0 +1,53 @@
+---
+import '@fontsource-variable/nunito';
+import '@fontsource-variable/jetbrains-mono';
+import '../styles/global.css';
+import { url, REPO } from '../nav';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const {
+  title,
+  description = 'runt turns a Markdown file into a command line for your project.',
+} = Astro.props;
+
+const pageTitle = title ? `${title} · runt` : 'runt · commands written in Markdown';
+const inDocs = Astro.url.pathname.startsWith(url('/docs/'));
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={url('/logo.svg')} />
+  </head>
+  <body>
+    <header class="site-header wrap">
+      <a class="brand" href={url('/')}>
+        <img src={url('/logo.svg')} alt="" width="42" height="42" />
+        runt
+      </a>
+      <nav class="site-nav" aria-label="Site">
+        <a href={url('/docs/')} aria-current={inDocs ? 'page' : undefined}>Docs</a>
+        <a href={REPO}>GitHub</a>
+      </nav>
+    </header>
+
+    <slot />
+
+    <footer class="site-footer wrap">
+      <span>runt, the small command runner.</span>
+      <span>
+        <a href={url('/docs/')}>Docs</a> · <a href={REPO}>GitHub</a>
+      </span>
+    </footer>
+  </body>
+</html>

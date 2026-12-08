@@ -1,0 +1,593 @@
+---
+import { Code } from 'astro:components';
+import Base from '../layouts/Base.astro';
+import Kitten from '../components/Kitten.astro';
+import { url } from '../nav';
+
+const INSTALL = 'brew tap jharrilim/runt && brew install runt';
+
+// The demo: a Runtfile, and what running it prints. Each piece carries the
+// key of the command it belongs to, so hovering one side lights up the other.
+// The terminal output is copied from a real run of this Runtfile.
+type SourceLine = { kind: 'heading' | 'prose' | 'fence' | 'code' | 'gap'; text: string };
+
+const source: { key: string; lines: SourceLine[] }[] = [
+  {
+    key: 'root',
+    lines: [
+      { kind: 'heading', text: '# My Project' },
+      { kind: 'gap', text: '' },
+      { kind: 'prose', text: 'Everyday tasks for my project.' },
+    ],
+  },
+  {
+    key: 'hello',
+    lines: [
+      { kind: 'heading', text: '## Hello' },
+      { kind: 'gap', text: '' },
+      { kind: 'prose', text: 'Say hello to someone' },
+      { kind: 'gap', text: '' },
+      { kind: 'fence', text: '```bash' },
+      { kind: 'code', text: 'echo "Hello, $1!"' },
+      { kind: 'fence', text: '```' },
+    ],
+  },
+  {
+    key: 'db',
+    lines: [
+      { kind: 'heading', text: '## Db' },
+      { kind: 'gap', text: '' },
+      { kind: 'prose', text: 'Work with the local database' },
+    ],
+  },
+  {
+    key: 'seed',
+    lines: [
+      { kind: 'heading', text: '### Seed' },
+      { kind: 'gap', text: '' },
+      { kind: 'prose', text: 'Fill the database with sample rows' },
+      { kind: 'gap', text: '' },
+      { kind: 'fence', text: '```python' },
+      { kind: 'code', text: 'import sys' },
+      { kind: 'gap', text: '' },
+      { kind: 'code', text: 'rows = int(sys.argv[1])' },
+      { kind: 'code', text: 'print(f"Seeded {rows} rows")' },
+      { kind: 'fence', text: '```' },
+    ],
+  },
+];
+
+type TermLine = { kind: 'prompt' | 'out' | 'gap'; text: string; key?: string };
+
+const terminal: TermLine[] = [
+  { kind: 'prompt', text: 'runt --help' },
+  { kind: 'out', text: 'Everyday tasks for my project.', key: 'root' },
+  { kind: 'gap', text: '' },
+  { kind: 'out', text: 'Usage: runt <COMMAND>' },
+  { kind: 'gap', text: '' },
+  { kind: 'out', text: 'Commands:' },
+  { kind: 'out', text: '  hello  Say hello to someone', key: 'hello' },
+  { kind: 'out', text: '  db     Work with the local database', key: 'db' },
+  { kind: 'out', text: '  help   Print this message or the help of the given subcommand(s)' },
+  { kind: 'gap', text: '' },
+  { kind: 'prompt', text: 'runt hello kitten', key: 'hello' },
+  { kind: 'out', text: 'Hello, kitten!', key: 'hello' },
+  { kind: 'gap', text: '' },
+  { kind: 'prompt', text: 'runt db seed 50', key: 'seed' },
+  { kind: 'out', text: 'Seeded 50 rows', key: 'seed' },
+];
+
+const perBlock = `## Report
+
+Build the weekly report
+
+\`\`\`python uv run python
+import pandas
+\`\`\``;
+
+const perFile = `---
+interpreters:
+  python: uv run python
+  typescript: npx tsx
+---
+
+# My Project`;
+---
+
+<Base>
+  <main>
+    <section class="hero wrap">
+      <h1>Your project's commands, written in <span class="mark">Markdown</span>.</h1>
+      <p class="lede">
+        runt turns a Markdown file into a command line. Headings become commands, paragraphs become
+        help text, and code blocks run in whatever language suits the job.
+      </p>
+
+      <div class="actions">
+        <div class="install">
+          <span class="install-prompt" aria-hidden="true">$</span>
+          <code id="install-command">{INSTALL}</code>
+          <button class="copy" type="button" data-copy={INSTALL} aria-label="Copy install command">
+            Copy
+          </button>
+        </div>
+        <a class="button" href={url('/docs/')}>Get started</a>
+      </div>
+    </section>
+
+    <section class="demo wrap" data-demo aria-label="A Runtfile and the commands it creates">
+      <div class="panel paper">
+        <div class="panel-bar"><span class="tab">Runtfile</span></div>
+        <div class="panel-body">
+          {
+            source.map((block) => (
+              <div class="block" data-k={block.key}>
+                {block.lines.map((line) => (
+                  <div class={`line ${line.kind}`}>{line.text || ' '}</div>
+                ))}
+              </div>
+            ))
+          }
+        </div>
+      </div>
+
+      <div class="panel term">
+        <div class="peek"><Kitten /></div>
+        <div class="panel-bar">
+          <span class="dots" aria-hidden="true"><i></i><i></i></span>
+        </div>
+        <div class="panel-body">
+          {
+            terminal.map((line) => (
+              <div class={`line ${line.kind}`} data-k={line.key}>
+                {line.kind === 'prompt' && <span class="chevron" aria-hidden="true">&gt; </span>}
+                {line.text || ' '}
+              </div>
+            ))
+          }
+        </div>
+      </div>
+
+      <p class="demo-hint">Hover a section of the Runtfile to see where it ends up.</p>
+    </section>
+
+    <section class="how wrap">
+      <h2>It reads like a README because it is one</h2>
+      <div class="cards">
+        <article>
+          <p class="glyph" aria-hidden="true">##</p>
+          <h3>Headings are commands</h3>
+          <p>
+            Nest a heading under another to make a subcommand. <code>## Db</code> then
+            <code>### Seed</code> gives you <code>runt db seed</code>.
+          </p>
+        </article>
+        <article>
+          <p class="glyph" aria-hidden="true">¶</p>
+          <h3>Paragraphs are help</h3>
+          <p>
+            Whatever you write under a heading shows up in <code>--help</code>. The docs and the
+            tool can't drift apart, because they are the same file.
+          </p>
+        </article>
+        <article>
+          <p class="glyph" aria-hidden="true">```</p>
+          <h3>Code blocks run</h3>
+          <p>
+            Bash, Python, JavaScript, Ruby and more out of the box. Arguments after the command name
+            go straight to your script.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="runners wrap">
+      <div class="runners-text">
+        <h2>Any language, any runner</h2>
+        <p>
+          The language on a code block picks how it runs. Want <code>uv</code> instead of plain
+          Python? Name the command after the language for one block, or set it once for the whole
+          file. Highlighting on GitHub keeps working either way.
+        </p>
+        <a class="button quiet" href={url('/docs/interpreters/')}>How interpreters work</a>
+      </div>
+      <div class="runners-code">
+        <figure>
+          <figcaption>For one block</figcaption>
+          <Code code={perBlock} lang="md" theme="tokyo-night" />
+        </figure>
+        <figure>
+          <figcaption>For the whole file</figcaption>
+          <Code code={perFile} lang="md" theme="tokyo-night" />
+        </figure>
+      </div>
+    </section>
+
+    <section class="closing wrap">
+      <h2>Small tool, five-minute setup</h2>
+      <p>Install it, write one heading and one code block, and you have a command.</p>
+      <a class="button" href={url('/docs/')}>Read the quickstart</a>
+    </section>
+  </main>
+</Base>
+
+<script>
+  // Copy button for the install command.
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-copy]')) {
+    button.addEventListener('click', async () => {
+      await navigator.clipboard.writeText(button.dataset.copy ?? '');
+      const label = button.textContent;
+      button.textContent = 'Copied';
+      setTimeout(() => (button.textContent = label), 1500);
+    });
+  }
+
+  // Link the two halves of the demo: pointing at anything that belongs to a
+  // command lights up everything else that belongs to it.
+  const demo = document.querySelector<HTMLElement>('[data-demo]');
+  if (demo) {
+    const linked = demo.querySelectorAll<HTMLElement>('[data-k]');
+    const light = (key: string | undefined) => {
+      demo.classList.toggle('has-lit', Boolean(key));
+      for (const el of linked) el.classList.toggle('lit', Boolean(key) && el.dataset.k === key);
+    };
+    demo.addEventListener('pointerover', (event) => {
+      light((event.target as HTMLElement).closest<HTMLElement>('[data-k]')?.dataset.k);
+    });
+    demo.addEventListener('pointerleave', () => light(undefined));
+  }
+</script>
+
+<style>
+  /* ---------- hero ---------- */
+
+  .hero {
+    padding-top: clamp(2rem, 6vw, 4.5rem);
+    text-align: center;
+  }
+
+  .hero h1 {
+    font-size: clamp(2.3rem, 6vw, 4rem);
+    max-width: 18ch;
+    margin: 0 auto 1.25rem;
+  }
+
+  .mark {
+    background: linear-gradient(transparent 62%, var(--accent-fill) 62%, var(--accent-fill) 92%, transparent 92%);
+    padding-inline: 0.08em;
+  }
+
+  .lede {
+    max-width: 38rem;
+    margin: 0 auto 2rem;
+    font-size: 1.2rem;
+    color: var(--muted);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.9rem;
+  }
+
+  .install {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    max-width: 100%;
+    padding: 0.4rem 0.4rem 0.4rem 1.1rem;
+    border-radius: 999px;
+    background: var(--term);
+    color: var(--term-ink);
+  }
+
+  .install code {
+    overflow-x: auto;
+    white-space: nowrap;
+    font-size: 0.9rem;
+  }
+
+  .install-prompt {
+    font-family: var(--mono);
+    color: var(--green);
+    font-weight: 700;
+  }
+
+  .copy {
+    flex: none;
+    border: 0;
+    border-radius: 999px;
+    padding: 0.4rem 0.9rem;
+    background: var(--term-raised);
+    color: var(--term-ink);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .copy:hover {
+    background: var(--green);
+    color: #10121d;
+  }
+
+  /* ---------- demo ---------- */
+
+  .demo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 1.5rem;
+    /* Room above the terminal for the kitten. */
+    margin-top: clamp(7rem, 13vw, 9.5rem);
+  }
+
+  .panel {
+    position: relative;
+    border-radius: 18px;
+    font-family: var(--mono);
+    font-size: 0.86rem;
+    line-height: 1.7;
+  }
+
+  .panel-bar {
+    display: flex;
+    align-items: center;
+    height: 2.6rem;
+    padding-inline: 1.1rem;
+    border-radius: 18px 18px 0 0;
+  }
+
+  .panel-body {
+    padding: 0.9rem 0.6rem 1.2rem;
+    overflow-x: auto;
+  }
+
+  .line {
+    white-space: pre;
+    padding-inline: 0.6rem;
+  }
+
+  /* A blank line between the commands in the Runtfile. */
+  .block {
+    padding-block: 0.3rem;
+  }
+
+  .block + .block {
+    margin-top: 0.9rem;
+  }
+
+  .paper {
+    background: var(--surface);
+    box-shadow:
+      0 0 0 1px var(--line),
+      0 18px 40px -24px rgb(43 45 66 / 0.35);
+  }
+
+  .paper .panel-bar {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .tab {
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .paper .heading {
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  .paper .fence {
+    color: var(--muted);
+  }
+
+  .paper .code {
+    font-weight: 600;
+  }
+
+  .term {
+    background: var(--term);
+    color: var(--term-ink);
+    box-shadow: 0 18px 40px -24px rgb(16 18 29 / 0.7);
+  }
+
+  .term .panel-bar {
+    background: var(--term-raised);
+    justify-content: flex-end;
+  }
+
+  .dots {
+    display: flex;
+    gap: 0.45rem;
+  }
+
+  .dots i {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    background: #565b85;
+  }
+
+  .term .prompt {
+    font-weight: 700;
+  }
+
+  .chevron {
+    color: var(--green);
+  }
+
+  .term .out {
+    color: var(--term-muted);
+  }
+
+  /* The kitten rests its paws on the terminal's top edge. Its drawing is 148
+     units tall with the edge at 132, so the last 16/148 overlaps the panel. */
+  .peek {
+    position: absolute;
+    right: 12%;
+    bottom: 100%;
+    width: clamp(8.5rem, 16vw, 11.5rem);
+    transform: translateY(10.8%);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Linked highlighting. */
+  [data-k] {
+    border-radius: 8px;
+    transition:
+      background-color 0.15s ease,
+      opacity 0.15s ease;
+  }
+
+  .has-lit .block:not(.lit),
+  .has-lit .term .line:not(.lit) {
+    opacity: 0.4;
+  }
+
+  .paper .lit {
+    background: var(--accent-soft);
+  }
+
+  .term .lit {
+    background: rgb(139 233 168 / 0.14);
+    color: var(--term-ink);
+  }
+
+  .demo-hint {
+    grid-column: 1 / -1;
+    margin: 0;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  @media (hover: none) {
+    .demo-hint {
+      display: none;
+    }
+  }
+
+  /* ---------- sections ---------- */
+
+  .how,
+  .runners,
+  .closing {
+    margin-top: clamp(4rem, 9vw, 7rem);
+  }
+
+  .how h2,
+  .runners h2,
+  .closing h2 {
+    font-size: clamp(1.7rem, 3.6vw, 2.3rem);
+    margin: 0 0 1rem;
+  }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+    margin-top: 2rem;
+  }
+
+  .cards article {
+    padding: 1.5rem;
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
+  .glyph {
+    margin: 0 0 0.75rem;
+    font-family: var(--mono);
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--accent);
+  }
+
+  .cards h3 {
+    margin: 0 0 0.4rem;
+    font-size: 1.2rem;
+  }
+
+  .cards p:last-child {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .cards code,
+  .runners-text code {
+    background: var(--accent-soft);
+    color: var(--ink);
+    padding: 0.1em 0.35em;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+
+  .runners {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 3rem;
+    align-items: center;
+  }
+
+  .runners-text p {
+    color: var(--muted);
+    margin: 0 0 1.5rem;
+  }
+
+  .runners-code {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .runners-code figure {
+    margin: 0;
+  }
+
+  .runners-code figcaption {
+    margin-bottom: 0.4rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .runners-code :global(pre) {
+    margin: 0;
+  }
+
+  .closing {
+    text-align: center;
+  }
+
+  .closing p {
+    color: var(--muted);
+    margin: 0 0 1.5rem;
+  }
+
+  @media (max-width: 52rem) {
+    .demo,
+    .runners,
+    .cards {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Stacked, the terminal comes second: give the kitten its own room. */
+    .demo {
+      margin-top: 3rem;
+    }
+
+    .term {
+      margin-top: 6.5rem;
+    }
+
+    .runners {
+      gap: 1.75rem;
+    }
+  }
+</style>

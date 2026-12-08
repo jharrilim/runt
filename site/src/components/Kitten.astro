@@ -1,0 +1,83 @@
+---
+// The kitten from the logo, without its terminal, for peeking over the
+// top edge of whatever it is placed on. The line y=132 in the drawing is
+// the edge it rests its paws on; everything of the body below is clipped.
+---
+
+<svg class="kitten" viewBox="30 0 180 148" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <clipPath id="kitten-above-edge"><rect x="0" y="-20" width="240" height="152"></rect></clipPath>
+  </defs>
+  <g clip-path="url(#kitten-above-edge)">
+  <!-- Body: shoulders and chest rising from behind the terminal -->
+  <ellipse cx="118" cy="140" rx="50" ry="40" fill="#EC9547"/>
+
+  <!-- Kitten head: facing straight ahead, cocked to one side -->
+  <g transform="rotate(20 121 96)">
+    <!-- ears -->
+    <g stroke-linejoin="round" stroke-width="10">
+      <path d="M78 64 L80 24 L112 46 Z" fill="#F4A259" stroke="#F4A259"/>
+      <path d="M164 64 L162 24 L130 46 Z" fill="#F4A259" stroke="#F4A259"/>
+      <path d="M86 56 L87 36 L102 47 Z" fill="#F9C0AE" stroke="#F9C0AE" stroke-width="4"/>
+      <path d="M156 56 L155 36 L140 47 Z" fill="#F9C0AE" stroke="#F9C0AE" stroke-width="4"/>
+    </g>
+
+    <!-- head -->
+    <ellipse cx="121" cy="84" rx="55" ry="45" fill="#F4A259"/>
+
+    <!-- forehead stripes -->
+    <g stroke="#D9822B" stroke-width="5" stroke-linecap="round" fill="none">
+      <path d="M109 44 L110 54"/>
+      <path d="M121 42 L121 55"/>
+      <path d="M133 44 L132 54"/>
+    </g>
+
+    <!-- muzzle -->
+    <ellipse cx="121" cy="103" rx="22" ry="15" fill="#FFE9D0"/>
+
+    <!-- eyes -->
+    <ellipse cx="100" cy="84" rx="7.5" ry="9.5" fill="#2B2D42"/>
+    <ellipse cx="142" cy="84" rx="7.5" ry="9.5" fill="#2B2D42"/>
+    <circle cx="103" cy="80" r="2.8" fill="#FFFFFF"/>
+    <circle cx="145" cy="80" r="2.8" fill="#FFFFFF"/>
+
+    <!-- nose and mouth -->
+    <path d="M116.5 95 H125.5 L121 100.5 Z" fill="#E8766A" stroke="#E8766A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M121 101 V104.5 M121 104.5 Q116.5 110 112 106 M121 104.5 Q125.5 110 130 106"
+          fill="none" stroke="#2B2D42" stroke-width="2.6" stroke-linecap="round"/>
+
+    <!-- cheeks -->
+    <ellipse cx="85" cy="100" rx="7" ry="4.5" fill="#F9C0AE" opacity="0.8"/>
+    <ellipse cx="157" cy="100" rx="7" ry="4.5" fill="#F9C0AE" opacity="0.8"/>
+
+    <!-- whiskers: two each side -->
+    <g stroke="#2B2D42" stroke-width="2.4" stroke-linecap="round" opacity="0.6">
+      <path d="M78 95 L50 86"/>
+      <path d="M78 102 L50 98"/>
+      <path d="M164 95 L192 86"/>
+      <path d="M164 102 L192 98"/>
+    </g>
+  </g>
+  </g>
+  <g transform="translate(0 10)">
+  <!-- Paws resting on the top edge -->
+  <g>
+    <ellipse cx="84" cy="123" rx="19" ry="14" fill="#F9BC7C"/>
+    <ellipse cx="150" cy="123" rx="19" ry="14" fill="#F9BC7C"/>
+    <g stroke="#D9822B" stroke-width="3" stroke-linecap="round">
+      <path d="M78 126 V133"/>
+      <path d="M90 126 V133"/>
+      <path d="M144 126 V133"/>
+      <path d="M156 126 V133"/>
+    </g>
+  </g>
+  </g>
+</svg>
+
+<style>
+  .kitten {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+</style>

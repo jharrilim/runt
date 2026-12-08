@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+import { url } from '../nav';
+---
+
+<Base title="Not found">
+  <main class="lost wrap">
+    <img src={url('/logo.svg')} alt="" width="180" height="180" />
+    <h1>No such command</h1>
+    <p>That page isn't here. It may have moved when the site was rebuilt.</p>
+    <a class="button" href={url('/')}>Back to the start</a>
+  </main>
+</Base>
+
+<style>
+  .lost {
+    text-align: center;
+    padding-block: 4rem 2rem;
+  }
+
+  .lost h1 {
+    font-size: clamp(2rem, 5vw, 3rem);
+    margin: 1rem 0 0.5rem;
+  }
+
+  .lost p {
+    color: var(--muted);
+    margin: 0 0 1.5rem;
+  }
+</style>

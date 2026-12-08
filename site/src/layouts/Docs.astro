@@ -1,0 +1,239 @@
+---
+import Base from './Base.astro';
+import { DOCS, url } from '../nav';
+
+const { frontmatter } = Astro.props;
+
+const here = Astro.url.pathname.replace(/\/?$/, '/');
+const index = DOCS.findIndex((doc) => url(doc.path) === here);
+const previous = index > 0 ? DOCS[index - 1] : undefined;
+const next = index >= 0 && index < DOCS.length - 1 ? DOCS[index + 1] : undefined;
+---
+
+<Base title={frontmatter.title} description={frontmatter.description}>
+  <div class="docs wrap">
+    <nav class="docs-nav" aria-label="Docs">
+      <p class="docs-nav-title">Docs</p>
+      <ul>
+        {
+          DOCS.map((doc, i) => (
+            <li>
+              <a href={url(doc.path)} aria-current={i === index ? 'page' : undefined}>
+                {doc.title}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+
+    <main class="prose">
+      <h1>{frontmatter.title}</h1>
+      <slot />
+
+      <nav class="pager" aria-label="More docs">
+        {
+          previous ? (
+            <a class="pager-link" href={url(previous.path)}>
+              <span>Previous</span>
+              {previous.title}
+            </a>
+          ) : (
+            <span />
+          )
+        }
+        {
+          next && (
+            <a class="pager-link next" href={url(next.path)}>
+              <span>Next</span>
+              {next.title}
+            </a>
+          )
+        }
+      </nav>
+    </main>
+  </div>
+</Base>
+
+<style>
+  .docs {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+    gap: 3.5rem;
+    padding-top: 2rem;
+  }
+
+  .docs-nav {
+    position: sticky;
+    top: 1.5rem;
+    align-self: start;
+  }
+
+  .docs-nav-title {
+    margin: 0 0 0.5rem;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .docs-nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.15rem;
+  }
+
+  .docs-nav a {
+    display: block;
+    padding: 0.4rem 0.75rem;
+    margin-left: -0.75rem;
+    border-radius: 10px;
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  .docs-nav a:hover {
+    background: var(--accent-soft);
+  }
+
+  .docs-nav a[aria-current='page'] {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 800;
+  }
+
+  .prose {
+    max-width: 44rem;
+    min-width: 0;
+  }
+
+  .prose :global(h1) {
+    font-size: clamp(2rem, 4vw, 2.6rem);
+    margin: 0 0 1.25rem;
+  }
+
+  .prose :global(h2) {
+    font-size: 1.5rem;
+    margin: 2.75rem 0 0.75rem;
+  }
+
+  .prose :global(h3) {
+    font-size: 1.15rem;
+    margin: 2rem 0 0.5rem;
+  }
+
+  .prose :global(p),
+  .prose :global(ul),
+  .prose :global(ol),
+  .prose :global(pre),
+  .prose :global(table) {
+    margin: 0 0 1.15rem;
+  }
+
+  .prose :global(li) {
+    margin-bottom: 0.35rem;
+  }
+
+  .prose :global(:not(pre) > code) {
+    background: var(--accent-soft);
+    padding: 0.12em 0.4em;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+
+  .prose :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.98rem;
+  }
+
+  .prose :global(th),
+  .prose :global(td) {
+    text-align: left;
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .prose :global(th) {
+    font-size: 0.82rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .prose :global(blockquote) {
+    margin: 0 0 1.15rem;
+    padding: 0.85rem 1.1rem;
+    background: var(--accent-soft);
+    border-radius: var(--radius);
+  }
+
+  .prose :global(blockquote p:last-child) {
+    margin-bottom: 0;
+  }
+
+  .pager {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 3.5rem;
+  }
+
+  .pager-link {
+    display: grid;
+    padding: 0.8rem 1.1rem;
+    border-radius: var(--radius);
+    box-shadow: inset 0 0 0 2px var(--line);
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 800;
+  }
+
+  .pager-link:hover {
+    box-shadow: inset 0 0 0 2px var(--accent-fill);
+  }
+
+  .pager-link.next {
+    text-align: right;
+  }
+
+  .pager-link span {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  @media (max-width: 52rem) {
+    .docs {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.5rem;
+      padding-top: 0.5rem;
+    }
+
+    .docs-nav {
+      position: static;
+    }
+
+    .docs-nav-title {
+      display: none;
+    }
+
+    .docs-nav ul {
+      display: flex;
+      gap: 0.4rem;
+      overflow-x: auto;
+      padding-bottom: 0.5rem;
+    }
+
+    .docs-nav a {
+      margin-left: 0;
+      white-space: nowrap;
+      box-shadow: inset 0 0 0 2px var(--line);
+    }
+  }
+</style>

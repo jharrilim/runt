@@ -1,0 +1,90 @@
+---
+layout: ../../layouts/Docs.astro
+title: Quickstart
+description: Install runt and write your first Runtfile in a few minutes.
+---
+
+runt reads a Markdown file called `Runtfile` in the current directory and turns it into a command line. This page gets you from nothing to a working command.
+
+## Install
+
+On macOS, with [Homebrew](https://brew.sh/):
+
+```sh
+brew tap jharrilim/runt
+brew install runt
+```
+
+On anything else, build it from source with [Cargo](https://doc.rust-lang.org/cargo/):
+
+```sh
+cargo install --git https://github.com/jharrilim/runt
+```
+
+## Write a Runtfile
+
+Create a file named `Runtfile` (or `Runtfile.md`) at the root of your project:
+
+````md
+# My Project
+
+## Hello World
+
+Say hello to the world
+
+```bash
+echo "Hello, world!"
+```
+````
+
+Three things are going on:
+
+- The `#` heading is the title of the file. It can say anything.
+- The `##` heading declares a command. Its name is lowercased and spaces become hyphens, so this one is `hello-world`.
+- The code block is what the command runs.
+
+## Run it
+
+```sh
+runt hello-world
+```
+
+```text
+Hello, world!
+```
+
+The paragraph under the heading became the command's help text. Run `runt --help` to see it:
+
+```text
+Usage: runt <COMMAND>
+
+Commands:
+  hello-world  Say hello to the world
+  help         Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+```
+
+## Pass an argument
+
+Anything after the command name is handed to the script. Change the code block to use the first argument:
+
+````md
+```bash
+echo "Hello, $1!"
+```
+````
+
+```sh
+runt hello-world kitten
+```
+
+```text
+Hello, kitten!
+```
+
+## Next
+
+- [Commands](./commands/) covers nesting and naming.
+- [Code and interpreters](./interpreters/) covers Python, JavaScript and choosing your own runner.
