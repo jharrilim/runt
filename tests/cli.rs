@@ -329,3 +329,39 @@ fn help_has_no_blank_line_when_there_is_no_description() {
     let run = runt(&one_command("bash", "true"), &["--help"]);
     assert!(run.stdout.starts_with("Usage: runt"), "{:?}", run.stdout);
 }
+
+#[test]
+fn version_is_runts_own_whatever_the_title() {
+    let expected = format!("runt {}\n", env!("CARGO_PKG_VERSION"));
+
+    let run = runt(&one_command("bash", "true").replace("# runt", "# My Project"), &["--version"]);
+    assert_eq!(run.status, 0, "{}", run.stderr);
+    assert_eq!(run.stdout, expected);
+}
+
+#[test]
+fn version_works_without_a_runtfile() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_runt"))
+        .arg("--version")
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        format!("runt {}\n", env!("CARGO_PKG_VERSION"))
+    );
+}
+
+#[test]
+fn no_runtfile_shows_help_with_a_warning() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_runt"))
+        .arg("build")
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(String::from_utf8(output.stdout).unwrap().contains("A Runtfile wasn't detected"));
+}

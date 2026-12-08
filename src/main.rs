@@ -1,7 +1,7 @@
 use runt::compile::{build_cli_from_runtfile, match_command};
 use runt::eval;
 use runt::parser::parse;
-use runt::runtfile::{ABOUT, DEFAULT_LANG};
+use runt::runtfile::{ABOUT, DEFAULT_LANG, VERSION};
 
 use std::fs::File;
 use std::io::{self, Read};
@@ -9,6 +9,7 @@ use std::process::ExitCode;
 
 use anyhow::{bail, Result};
 
+use clap::error::ErrorKind;
 use clap::Command as ClapCommand;
 
 fn read_runtfile() -> io::Result<String> {
@@ -35,12 +36,19 @@ pub(crate) fn run(runtfile_source: Option<String>) -> Result<ExitCode> {
         let code = status.code().unwrap_or(1);
         Ok(ExitCode::from(u8::try_from(code).unwrap_or(1)))
     } else {
-        let cli = ClapCommand::new("runt").about(ABOUT);
         let warning = format!(
             "{}\n👷 A Runtfile wasn't detected in the current directory. No commands loaded.",
             ABOUT
         );
-        cli.about(warning).print_help()?;
+        let mut cli = ClapCommand::new("runt").version(VERSION).about(warning);
+        // `runt --version` should work anywhere. Anything else gets the help,
+        // since there are no commands to run.
+        if let Err(error) = cli.clone().try_get_matches() {
+            if error.kind() == ErrorKind::DisplayVersion {
+                error.exit();
+            }
+        }
+        cli.print_help()?;
         Ok(ExitCode::SUCCESS)
     }
 }

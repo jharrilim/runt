@@ -1,4 +1,4 @@
-use crate::runtfile::{Command, Runtfile};
+use crate::runtfile::{Command, Runtfile, VERSION};
 use clap::{Arg, ArgMatches, Command as ClapCommand};
 
 /// The id of the positional that collects a script's arguments.
@@ -13,6 +13,10 @@ pub fn build_cli_from_runtfile(runtfile: &Runtfile) -> ClapCommand {
         root_cmd.name.as_str()
     };
     build_command(runtfile, root_cmd, name)
+        // `--version` reports runt's version, under runt's name rather than
+        // the Runtfile's title.
+        .display_name("runt")
+        .version(VERSION)
 }
 
 fn build_command(runtfile: &Runtfile, cmd: &Command, name: &str) -> ClapCommand {

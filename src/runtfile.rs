@@ -5,6 +5,9 @@ use la_arena::{Arena, Idx};
 
 pub const ABOUT: &str = "Run commands defined in a Runtfile.";
 
+/// The version of runt itself, as shown by `runt --version`.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
 /// The language assumed for a code block that has no info string.
 pub const DEFAULT_LANG: &str = "bash";
 
