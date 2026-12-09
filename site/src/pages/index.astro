@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Kitten from '../components/Kitten.astro';
+import SleepyKitten from '../components/SleepyKitten.astro';
 import YarnKitten from '../components/YarnKitten.astro';
 import { url } from '../nav';
 
@@ -196,6 +197,7 @@ const terminal: TermLine[] = [
       <h2>Small tool, five-minute setup</h2>
       <p>Install it, write one heading and one code block, and you have a command.</p>
       <a class="button" href={url('/docs/')}>Read the quickstart</a>
+      <div class="bed"><SleepyKitten /></div>
     </section>
   </main>
 </Base>
@@ -560,6 +562,11 @@ const terminal: TermLine[] = [
 
   .closing {
     text-align: center;
+  }
+
+  .bed {
+    width: min(100%, 17rem);
+    margin: 2.5rem auto 0;
   }
 
   .closing p {

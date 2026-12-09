@@ -1,0 +1,103 @@
+---
+// The kitten from the logo, asleep in a plush bed. The head is the logo's
+// head with its eyes closed; the floor shadow and the z's take the text
+// colour, so they work in both themes.
+---
+
+<svg class="sleepy-kitten" viewBox="0 -18 420 254" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A kitten asleep in a plush bed">
+  <!-- shadow on the floor -->
+  <ellipse cx="210" cy="222" rx="176" ry="10" fill="currentColor" opacity="0.1"/>
+
+  <!-- the bed: a padded wall round the back, then the cushion inside -->
+  <ellipse cx="210" cy="132" rx="182" ry="64" fill="#6C72AE"/>
+  <ellipse cx="210" cy="150" rx="152" ry="36" fill="#FFE9D0"/>
+
+  <!-- body, curled up -->
+  <ellipse cx="236" cy="132" rx="94" ry="45" fill="#EC9547"/>
+  <g stroke="#D9822B" stroke-width="5" stroke-linecap="round" fill="none">
+    <path d="M240 90 l1 13"/>
+    <path d="M260 91 l0 13"/>
+    <path d="M280 94 l-2 12"/>
+  </g>
+
+  <!-- the padded wall at the front, in front of the body -->
+  <path d="M28 136 C 28 244, 392 244, 392 136 C 392 178, 28 178, 28 136 Z" fill="#7F85C6"/>
+  <!-- a soft highlight along its top, and the seams that make it look stuffed -->
+  <path d="M56 160 C 116 190, 304 190, 364 160" fill="none" stroke="#A3A8E0" stroke-width="5" stroke-linecap="round" opacity="0.65"/>
+  <g fill="none" stroke="#5F65A3" stroke-width="3" stroke-linecap="round" opacity="0.55">
+    <path d="M118 182 C 115 192, 115 200, 118 208"/>
+    <path d="M210 188 C 208 198, 208 206, 210 215"/>
+    <path d="M302 182 C 305 192, 305 200, 302 208"/>
+  </g>
+
+  <!-- tail, wrapped round to the front and resting on the wall -->
+  <path d="M322 142 C 366 150, 350 190, 290 182" fill="none" stroke="#EC9547" stroke-width="18" stroke-linecap="round"/>
+
+  <!-- a paw tucked over the wall -->
+  <ellipse cx="214" cy="174" rx="18" ry="11" fill="#F9BC7C"/>
+  <g stroke="#D9822B" stroke-width="3" stroke-linecap="round">
+    <path d="M208 173 v6"/>
+    <path d="M219 173 v6"/>
+  </g>
+
+  <!-- head, resting on the wall -->
+  <g transform="translate(40 58) rotate(-8 121 96) scale(0.9)">
+
+    <!-- ears -->
+    <g stroke-linejoin="round" stroke-width="10">
+      <path d="M78 64 L80 24 L112 46 Z" fill="#F4A259" stroke="#F4A259"/>
+      <path d="M164 64 L162 24 L130 46 Z" fill="#F4A259" stroke="#F4A259"/>
+      <path d="M86 56 L87 36 L102 47 Z" fill="#F9C0AE" stroke="#F9C0AE" stroke-width="4"/>
+      <path d="M156 56 L155 36 L140 47 Z" fill="#F9C0AE" stroke="#F9C0AE" stroke-width="4"/>
+    </g>
+
+    <!-- head -->
+    <ellipse cx="121" cy="84" rx="55" ry="45" fill="#F4A259"/>
+
+    <!-- forehead stripes -->
+    <g stroke="#D9822B" stroke-width="5" stroke-linecap="round" fill="none">
+      <path d="M109 44 L110 54"/>
+      <path d="M121 42 L121 55"/>
+      <path d="M133 44 L132 54"/>
+    </g>
+
+    <!-- muzzle -->
+    <ellipse cx="121" cy="103" rx="22" ry="15" fill="#FFE9D0"/>
+
+    <!-- eyes, closed -->
+    <path d="M92 85 Q100 92 108 85 M134 85 Q142 92 150 85" fill="none" stroke="#2B2D42" stroke-width="3.2" stroke-linecap="round"/>
+
+    <!-- nose and mouth -->
+    <path d="M116.5 95 H125.5 L121 100.5 Z" fill="#E8766A" stroke="#E8766A" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M121 101 V104.5 M121 104.5 Q116.5 110 112 106 M121 104.5 Q125.5 110 130 106"
+          fill="none" stroke="#2B2D42" stroke-width="2.6" stroke-linecap="round"/>
+
+    <!-- cheeks -->
+    <ellipse cx="85" cy="100" rx="7" ry="4.5" fill="#F9C0AE" opacity="0.8"/>
+    <ellipse cx="157" cy="100" rx="7" ry="4.5" fill="#F9C0AE" opacity="0.8"/>
+
+    <!-- whiskers: two each side -->
+    <g stroke="#2B2D42" stroke-width="2.4" stroke-linecap="round" opacity="0.6">
+      <path d="M78 95 L50 86"/>
+      <path d="M78 102 L50 98"/>
+      <path d="M164 95 L192 86"/>
+      <path d="M164 102 L192 98"/>
+    </g>
+  </g>
+
+  <!-- zzz -->
+  <g fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity="0.45">
+    <path d="M262 42 h12 l-12 14 h12"/>
+    <path d="M288 18 h16 l-16 18 h16"/>
+    <path d="M320 -10 h20 l-20 22 h20"/>
+  </g>
+</svg>
+
+<style>
+  .sleepy-kitten {
+    display: block;
+    width: 100%;
+    height: auto;
+    color: var(--ink);
+  }
+</style>
