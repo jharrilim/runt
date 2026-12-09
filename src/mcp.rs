@@ -182,21 +182,22 @@ fn initialize(params: &Value) -> Value {
 
 /// Tells the client when the Runtfile changes, so it asks for the tools
 /// again.
+///
+/// The Runtfile is first looked at here, before the server reads any
+/// request, so a change made once the client has started talking is always
+/// a change from this. A change found before the client is ready is
+/// announced once it is.
 fn watch(source: Source, out: Out, initialized: Arc<AtomicBool>) {
-    thread::spawn(move || {
-        let mut last = source.fingerprint();
-        loop {
-            thread::sleep(POLL_INTERVAL);
-            let now = source.fingerprint();
-            if now != last {
-                last = now;
-                if initialized.load(Ordering::SeqCst) {
-                    out.send(&json!({
-                        "jsonrpc": "2.0",
-                        "method": "notifications/tools/list_changed"
-                    }));
-                }
-            }
+    let mut announced = source.fingerprint();
+    thread::spawn(move || loop {
+        thread::sleep(POLL_INTERVAL);
+        let now = source.fingerprint();
+        if now != announced && initialized.load(Ordering::SeqCst) {
+            out.send(&json!({
+                "jsonrpc": "2.0",
+                "method": "notifications/tools/list_changed"
+            }));
+            announced = now;
         }
     });
 }

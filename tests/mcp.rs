@@ -488,17 +488,21 @@ fn a_changed_runtfile_is_announced_and_reread() {
             }
         }
     });
-    let next = || replies.recv_timeout(Duration::from_secs(10)).expect("no message from runt");
+    let next = |waiting_for: &str| {
+        replies
+            .recv_timeout(Duration::from_secs(10))
+            .unwrap_or_else(|_| panic!("runt sent nothing while waiting for {waiting_for}"))
+    };
 
     writeln!(stdin, "{}", request(0, "initialize", json!({"protocolVersion": "2025-06-18"}))).unwrap();
     writeln!(stdin, "{}", json!({"jsonrpc": "2.0", "method": "notifications/initialized"})).unwrap();
-    next();
+    next("the reply to initialize");
 
     fs::write(&runtfile, "## One\n\n```bash\ntrue\n```\n\n## Two\n\n```bash\ntrue\n```\n").unwrap();
-    assert_eq!(next()["method"], "notifications/tools/list_changed");
+    assert_eq!(next("the change notification")["method"], "notifications/tools/list_changed");
 
     writeln!(stdin, "{}", request(1, "tools/list", json!({}))).unwrap();
-    assert_eq!(tool_names(&next()), ["one", "two"]);
+    assert_eq!(tool_names(&next("the new tool list")), ["one", "two"]);
 
     drop(stdin);
     child.wait().unwrap();
