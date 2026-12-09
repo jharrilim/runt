@@ -94,6 +94,41 @@ fn list_values_are_split_like_a_shell() {
     assert_eq!(words, ["db", "seed", "a.sql", "b c.sql"]);
 }
 
+#[test]
+fn i_needs_a_terminal() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("Runtfile"), RUNTFILE).unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_runt"))
+        .args(["-i", "deploy"])
+        .current_dir(dir.path())
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("Interactive mode needs a terminal"), "{stderr}");
+}
+
+#[test]
+fn outside_a_terminal_there_is_no_hint() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("Runtfile"), RUNTFILE).unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_runt"))
+        .args(["deploy"])
+        .current_dir(dir.path())
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(2));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("runt -i"));
+}
+
+#[test]
+fn the_runtfiles_own_command_cant_declare_i() {
+    let result = parse("# Demo\n\n- `-i, --into <dir>`\n\n```bash\ntrue\n```\n");
+    let message = result.unwrap_err().to_string();
+    assert!(message.contains("can't declare `into`"), "{message}");
+}
+
 /// Driving runt in a pseudo-terminal, the way a person would.
 #[cfg(unix)]
 mod terminal {
@@ -154,7 +189,7 @@ mod terminal {
 
     #[test]
     fn picking_a_command_and_answering_its_arguments() {
-        let (mut runt, _dir) = start(&[]);
+        let (mut runt, _dir) = start(&["-i"]);
         runt.exp_string("Command").unwrap();
         press(&mut runt, "dep");
         runt.exp_string("deploy").unwrap();
@@ -187,7 +222,7 @@ mod terminal {
 
     #[test]
     fn a_group_lists_only_its_commands() {
-        let (mut runt, _dir) = start(&["db"]);
+        let (mut runt, _dir) = start(&["-i", "db"]);
         runt.exp_string("Command").unwrap();
         runt.exp_string("db seed").unwrap();
         press(&mut runt, ENTER);
@@ -204,11 +239,17 @@ mod terminal {
     }
 
     #[test]
-    fn missing_required_arguments_are_asked_for() {
-        let (mut runt, _dir) = start(&["deploy", "--tag", "v9"]);
+    fn a_named_command_asks_each_argument_starting_from_what_was_typed() {
+        let (mut runt, _dir) = start(&["-i", "deploy", "--tag", "v9"]);
         runt.exp_string("where to deploy to").unwrap();
         press(&mut runt, ENTER);
-        // Only the missing one is asked; what was typed is kept.
+        runt.exp_string("how many copies").unwrap();
+        press(&mut runt, ENTER);
+        // The typed tag is filled in, and kept.
+        runt.exp_string("image tag to deploy").unwrap();
+        press(&mut runt, ENTER);
+        runt.exp_string("print what would happen").unwrap();
+        press(&mut runt, ENTER);
         runt.exp_string("runt deploy staging --tag=v9").unwrap();
         press(&mut runt, ENTER);
         runt.exp_string("deploying v9 to staging").unwrap();
@@ -218,9 +259,11 @@ mod terminal {
 
     #[test]
     fn an_answer_can_be_changed_before_running() {
-        let (mut runt, _dir) = start(&["deploy"]);
-        runt.exp_string("where to deploy to").unwrap();
-        press(&mut runt, ENTER);
+        let (mut runt, _dir) = start(&["-i", "deploy", "staging"]);
+        for question in ["where to deploy to", "how many copies", "image tag to deploy", "print what would happen"] {
+            runt.exp_string(question).unwrap();
+            press(&mut runt, ENTER);
+        }
         runt.exp_string("runt deploy staging").unwrap();
         // Run it, then Change env.
         press(&mut runt, DOWN);
@@ -236,7 +279,7 @@ mod terminal {
 
     #[test]
     fn escape_cancels_without_running_anything() {
-        let (mut runt, _dir) = start(&[]);
+        let (mut runt, _dir) = start(&["-i"]);
         runt.exp_string("Command").unwrap();
         // The first leaves the search, the second cancels.
         press(&mut runt, ESCAPE);
@@ -244,6 +287,31 @@ mod terminal {
         let output = rest(&mut runt);
         assert!(!output.contains("→ runt"), "{output}");
         assert_eq!(status(&mut runt), 130);
+    }
+
+    #[test]
+    fn without_i_bare_runt_prints_help() {
+        let (mut runt, _dir) = start(&[]);
+        let output = rest(&mut runt);
+        assert!(output.contains("Usage: runt [OPTIONS] <COMMAND>"), "{output}");
+        assert_eq!(status(&mut runt), 2);
+    }
+
+    #[test]
+    fn without_i_a_group_prints_help() {
+        let (mut runt, _dir) = start(&["db"]);
+        let output = rest(&mut runt);
+        assert!(output.contains("Usage: runt db <COMMAND>"), "{output}");
+        assert_eq!(status(&mut runt), 2);
+    }
+
+    #[test]
+    fn a_missing_argument_suggests_i() {
+        let (mut runt, _dir) = start(&["deploy", "--tag", "v9"]);
+        let output = rest(&mut runt);
+        assert!(output.contains("the following required arguments were not provided"), "{output}");
+        assert!(output.contains("tip: to be asked for it instead, run 'runt -i deploy --tag v9'"), "{output}");
+        assert_eq!(status(&mut runt), 2);
     }
 
     #[test]

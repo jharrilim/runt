@@ -1,6 +1,6 @@
 use runt::compile::{
     build_cli_from_runtfile, match_command, runt_options, styles, COMPLETIONS_OPTION,
-    FILE_OPTION, MCP_OPTION,
+    FILE_OPTION, INTERACTIVE_OPTION, INTERACTIVE_SHORT, MCP_OPTION,
 };
 use runt::completions::{self, COMPLETE_COMMAND, SHELLS};
 use runt::deps;
@@ -18,7 +18,8 @@ use std::process::ExitCode;
 
 use anyhow::{bail, Context, Result};
 
-use clap::error::ErrorKind;
+use clap::builder::StyledStr;
+use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::Command as ClapCommand;
 
 fn main() -> ExitCode {
@@ -72,13 +73,32 @@ fn start() -> Result<ExitCode> {
         return mcp::serve(source);
     }
 
+    // `runt -i` asks for the command and its arguments.
+    let interactive = matches!(
+        args.first().map(String::as_str),
+        Some(first) if first == format!("-{INTERACTIVE_SHORT}") || first == format!("--{INTERACTIVE_OPTION}")
+    );
+    if interactive {
+        args.remove(0);
+        if !interactive::available() {
+            bail!(
+                "Interactive mode needs a terminal to ask questions in. \
+                 Give the command and its arguments instead: runt <COMMAND> [ARGS]..."
+            );
+        }
+    }
+
     let location = match file {
         Some(path) => Some(locate::at(Path::new(&path))?),
         None => locate::find_upwards(&env::current_dir()?)?,
     };
 
     match location {
-        Some(location) => run(&location, args),
+        Some(location) => run(&location, args, interactive),
+        None if interactive => bail!(
+            "A Runtfile wasn't detected in this directory or any above it, \
+             so there are no commands to pick from."
+        ),
         None => without_a_runtfile(args),
     }
 }
@@ -105,7 +125,7 @@ fn leading_option(args: &mut Vec<String>, name: &str) -> Result<Option<String>> 
     Ok(None)
 }
 
-fn run(location: &Location, mut args: Vec<String>) -> Result<ExitCode> {
+fn run(location: &Location, mut args: Vec<String>, interactive: bool) -> Result<ExitCode> {
     let source = fs::read_to_string(&location.file)
         .with_context(|| format!("Couldn't read the Runtfile `{}`", location.file.display()))?;
     let runtfile = parse(&source)?;
@@ -114,10 +134,8 @@ fn run(location: &Location, mut args: Vec<String>) -> Result<ExitCode> {
     // the rest of the Runtfile.
     deps::check_literal(&runtfile, &cli)?;
 
-    // From a terminal, a missing command or required argument is asked for
-    // instead of being an error.
-    if interactive::available() {
-        match interactive::complete(&runtfile, &cli, &args)? {
+    if interactive {
+        match interactive::start(&runtfile, &cli, &args)? {
             Outcome::Unchanged => {}
             Outcome::Run(words) => {
                 let style = styles();
@@ -128,9 +146,28 @@ fn run(location: &Location, mut args: Vec<String>) -> Result<ExitCode> {
             Outcome::Cancelled => return Ok(ExitCode::from(130)),
         }
     }
-    let matches = cli
+    let matches = match cli
         .clone()
-        .get_matches_from(std::iter::once("runt".to_string()).chain(args.clone()));
+        .try_get_matches_from(std::iter::once("runt".to_string()).chain(args.clone()))
+    {
+        Ok(matches) => matches,
+        Err(mut error) => {
+            // In a terminal, point out that runt can ask for what's missing.
+            if error.kind() == ErrorKind::MissingRequiredArgument && interactive::available() {
+                let styles = styles();
+                let literal = styles.get_literal();
+                let tip = format!(
+                    "to be asked for it instead, run '{literal}runt -{INTERACTIVE_SHORT} {}{literal:#}'",
+                    deps::join_words(&args)
+                );
+                error.insert(
+                    ContextKind::Suggested,
+                    ContextValue::StyledStrs(vec![StyledStr::from(tip)]),
+                );
+            }
+            error.exit()
+        }
+    };
 
     // Reaching here with either of these set means it wasn't the first
     // argument, so it wasn't acted on before the Runtfile was read.
@@ -142,6 +179,12 @@ fn run(location: &Location, mut args: Vec<String>) -> Result<ExitCode> {
     }
     if matches.get_flag(MCP_OPTION) {
         bail!("`--{MCP_OPTION}` has to come first: runt [--{FILE_OPTION} <PATH>] --{MCP_OPTION}");
+    }
+    if matches.get_flag(INTERACTIVE_OPTION) {
+        bail!(
+            "`-{INTERACTIVE_SHORT}` has to come before the command: \
+             runt [--{FILE_OPTION} <PATH>] -{INTERACTIVE_SHORT} [COMMAND]"
+        );
     }
 
     let invocation = match_command(&runtfile, &matches);

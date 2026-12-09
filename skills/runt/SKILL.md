@@ -115,7 +115,7 @@ To make a command run others first, add a list item starting with `Depends on:` 
 
 ### Interactive mode
 
-In a terminal, bare `runt` shows a list of commands to pick from, and a command missing required arguments asks for them. runt only does this when stdin, stdout and stderr are all terminals, so commands you run through a shell never wait on a question: they print help or a usage error, as described below. Always give a command's arguments in full.
+`runt -i` lets a person pick a command and answer its arguments in a terminal. It needs a terminal, so don't use it: give commands and their arguments in full. runt never asks questions without `-i`.
 
 ### Agents and MCP
 

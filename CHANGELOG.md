@@ -13,17 +13,20 @@ The release workflow uses each version's section as its GitHub release notes.
 
 ### Added
 
-- Interactive mode. In a terminal, bare `runt` shows the commands as a list
-  to pick from, then asks for each declared argument in a way that fits it:
-  a list for choices, yes or no for flags, values checked as you type. It
-  shows the command line before running it, and lets you change any answer.
-  A group, such as `runt db`, lists its own commands.
+- Interactive mode: `runt -i`. In a terminal, it shows the commands as a
+  list to pick from, then asks for each declared argument in a way that
+  fits it: a list for choices, yes or no for flags, values checked as you
+  type. It shows the command line before running it, and lets you change
+  any answer. `runt -i db` lists a group's commands, and `runt -i deploy`
+  goes straight to a command's arguments, with any given filled in.
+- In a terminal, a missing required argument's error suggests the
+  `runt -i` command that would ask for it.
 
 ### Changed
 
-- In a terminal, a command missing a required argument asks for it instead
-  of failing, and bare `runt` opens the list instead of printing help. In
-  scripts, CI and pipes, nothing changes.
+- Code directly under the Runtfile's title can't declare an argument named
+  `interactive`, or one with the short name `-i`, which are now runt's own
+  option there.
 
 ## [0.10.0] - 2026-12-09
 

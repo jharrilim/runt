@@ -307,11 +307,10 @@ all of a list, and `{--release}` an option or flag in the form it was given.
 
 ## Interactive mode
 
-Run `runt` on its own in a terminal to pick a command from a list. runt then
-asks for each of its declared arguments, shows you the command line, and
-runs it. Leave out a required argument, as in `runt deploy`, and runt asks
-for it instead of failing. Outside a terminal, as in scripts and CI, runt
-never asks anything.
+Run `runt -i` in a terminal to pick a command from a list. runt then asks
+for each of its declared arguments, shows you the command line, and runs
+it. `runt -i deploy` goes straight to `deploy`'s arguments, with any you
+typed filled in.
 
 ## Agents
 

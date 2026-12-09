@@ -7,7 +7,9 @@ use la_arena::{Arena, Idx};
 use yaml_rust2::{Yaml, YamlLoader};
 
 use crate::args::{check_together, parse_declaration};
-use crate::compile::{COMPLETIONS_OPTION, FILE_OPTION, MCP_OPTION};
+use crate::compile::{
+    COMPLETIONS_OPTION, FILE_OPTION, INTERACTIVE_OPTION, INTERACTIVE_SHORT, MCP_OPTION,
+};
 use crate::deps::{self, Inline};
 use crate::runtfile::{canonical_lang, Block, Command, Runtfile};
 
@@ -163,17 +165,15 @@ pub fn parse(input: &str) -> Result<Runtfile> {
         }
     }
 
-    // The top-level command already has runt's own `--file` and `--completions`.
-    if let Some(taken) = runtfile
-        .root_command()
-        .args
-        .iter()
-        .find(|arg| [FILE_OPTION, COMPLETIONS_OPTION, MCP_OPTION].contains(&arg.id().as_str()))
-    {
+    // The top-level command already has runt's own options.
+    let reserved = [FILE_OPTION, COMPLETIONS_OPTION, MCP_OPTION, INTERACTIVE_OPTION];
+    if let Some(taken) = runtfile.root_command().args.iter().find(|arg| {
+        reserved.contains(&arg.id().as_str()) || arg.short == Some(INTERACTIVE_SHORT)
+    }) {
         bail!(
             "The Runtfile's own command can't declare `{}`: `--{FILE_OPTION}`, \
-             `--{COMPLETIONS_OPTION}` and `--{MCP_OPTION}` belong to runt there. \
-             Rename it, or move it to a command.",
+             `--{COMPLETIONS_OPTION}`, `--{MCP_OPTION}` and `-{INTERACTIVE_SHORT}, \
+             --{INTERACTIVE_OPTION}` belong to runt there. Rename it, or move it to a command.",
             taken.name
         );
     }

@@ -16,6 +16,8 @@ const PASSTHROUGH: &str = "__passthrough";
 pub const FILE_OPTION: &str = "file";
 pub const COMPLETIONS_OPTION: &str = "completions";
 pub const MCP_OPTION: &str = "mcp";
+pub const INTERACTIVE_OPTION: &str = "interactive";
+pub const INTERACTIVE_SHORT: char = 'i';
 
 /// The colours of help and usage errors, when the terminal supports them.
 /// They follow the logo: orange-yellow headings and the prompt's green.
@@ -31,7 +33,7 @@ pub fn styles() -> Styles {
 }
 
 /// runt's own options, for the top-level command.
-pub fn runt_options() -> [Arg; 3] {
+pub fn runt_options() -> [Arg; 4] {
     [
         Arg::new(FILE_OPTION)
             .long(FILE_OPTION)
@@ -47,6 +49,11 @@ pub fn runt_options() -> [Arg; 3] {
             .long(MCP_OPTION)
             .action(ArgAction::SetTrue)
             .help("Serve the commands to agents over MCP"),
+        Arg::new(INTERACTIVE_OPTION)
+            .short(INTERACTIVE_SHORT)
+            .long(INTERACTIVE_OPTION)
+            .action(ArgAction::SetTrue)
+            .help("Pick a command and answer its arguments"),
     ]
 }
 

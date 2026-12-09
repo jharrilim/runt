@@ -91,7 +91,7 @@ runt exits with whatever your script exits with, so it can be used in other scri
 | -------------- | ----------------------------------------------------------------------- |
 | the script's   | The command ran. This is its own exit status.                           |
 | `1`            | runt couldn't go ahead: no Runtfile, or one it couldn't read or parse.  |
-| `2`            | The command line was wrong, or a command was needed and none was given. Outside a terminal only; in one, runt asks instead. |
+| `2`            | The command line was wrong, or a command was needed and none was given. |
 | `126`          | The interpreter for a code block isn't executable.                      |
 | `127`          | The interpreter for a code block isn't installed.                       |
 | `128 + signal` | A signal ended the script. Ctrl-C gives `130`.                          |
@@ -122,5 +122,6 @@ If you use WSL, install the Linux build inside it and none of this applies.
 | `--help`, `-h`    | Lists the commands here. Works on any command too.   |
 | `--version`, `-V` | Prints runt's version.                               |
 | `--mcp`           | Serves the commands to agents. See [MCP server](../mcp/). |
+| `-i`, `--interactive` | Asks for the command and its arguments. See [Interactive mode](../interactive/). |
 
 `runt --help`, `runt --version`, `runt --completions` and `runt --mcp` work in any directory, with or without a Runtfile.

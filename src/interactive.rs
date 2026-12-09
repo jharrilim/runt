@@ -1,5 +1,5 @@
-//! Interactive mode: picking a command from a list and answering its
-//! arguments, when runt is used from a terminal.
+//! Interactive mode, `runt -i`: picking a command from a list and answering
+//! its arguments.
 //!
 //! Nothing here runs anything. It works out a command line, the words that
 //! would be typed after `runt`, and hands it back to be run the usual way,
@@ -7,7 +7,6 @@
 
 use std::io::{self, IsTerminal};
 
-use clap::error::ErrorKind;
 use clap::Command as ClapCommand;
 use demand::{Confirm, DemandOption, Input, InputValidator, Select};
 
@@ -26,33 +25,33 @@ pub enum Outcome {
     Cancelled,
 }
 
-/// Whether runt may ask questions: only when it is being used from a
-/// terminal, so a script or CI can never be left waiting on one.
+/// Whether runt can ask questions: only when it is being used from a
+/// terminal.
 pub fn available() -> bool {
     io::stdin().is_terminal() && io::stdout().is_terminal() && io::stderr().is_terminal()
 }
 
-/// Asks for what `args` leaves out: a command, when none is named, or the
-/// required arguments of the command named.
-pub fn complete(runtfile: &Runtfile, cli: &ClapCommand, args: &[String]) -> io::Result<Outcome> {
-    let error = match cli
-        .clone()
-        .try_get_matches_from(std::iter::once("runt".to_string()).chain(args.iter().cloned()))
-    {
-        Ok(_) => return Ok(Outcome::Unchanged),
-        Err(error) => error,
-    };
-    let asked = match error.kind() {
-        // Bare `runt`, or a group without a subcommand.
-        ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
-            pick(runtfile, scope(runtfile, args))
+/// Interactive mode, for `runt -i [command...]`.
+///
+/// With no command, or a group, it lists the commands to pick from. With a
+/// command, it asks for each of its arguments, starting from any that
+/// `args` gives. Either way it shows the command line before running it.
+pub fn start(runtfile: &Runtfile, cli: &ClapCommand, args: &[String]) -> io::Result<Outcome> {
+    let named = command_named(runtfile, args);
+    let path_words = named.path.split_whitespace().count();
+    let asked = if !named.has_code() || args.is_empty() {
+        if args.len() > path_words {
+            // Words after a group that aren't one of its commands: report
+            // them as the command line would.
+            return Ok(Outcome::Unchanged);
         }
-        ErrorKind::MissingRequiredArgument => match given(runtfile, cli, args) {
+        pick(runtfile, named)
+    } else {
+        match given(runtfile, cli, args) {
             Some((command, answers, extras)) => fill(runtfile, &command, answers, extras),
+            // Values that don't fit: report them as the command line would.
             None => return Ok(Outcome::Unchanged),
-        },
-        // Anything else is reported as usual.
-        _ => return Ok(Outcome::Unchanged),
+        }
     };
     match asked {
         Ok(Some(words)) => Ok(Outcome::Run(words)),
@@ -60,6 +59,12 @@ pub fn complete(runtfile: &Runtfile, cli: &ClapCommand, args: &[String]) -> io::
         Err(e) if e.kind() == io::ErrorKind::Interrupted => Ok(Outcome::Cancelled),
         Err(e) => Err(e),
     }
+}
+
+/// The command or group named by the leading words of `args`, or the
+/// Runtfile's own command when they name none.
+pub fn command_named<'a>(runtfile: &'a Runtfile, args: &[String]) -> &'a Command {
+    scope(runtfile, args)
 }
 
 /// The group named by the leading words of `args`, or the whole Runtfile.
@@ -82,7 +87,7 @@ fn scope<'a>(runtfile: &'a Runtfile, args: &[String]) -> &'a Command {
 /// The commands with code at or under `scope`.
 fn commands_under<'a>(runtfile: &'a Runtfile, scope: &'a Command) -> Vec<&'a Command> {
     fn visit<'a>(runtfile: &'a Runtfile, command: &'a Command, found: &mut Vec<&'a Command>) {
-        if command.has_code() && !command.path.is_empty() {
+        if command.has_code() {
             found.push(command);
         }
         for &sub in &command.subcommands {
@@ -106,29 +111,26 @@ fn pick(runtfile: &Runtfile, scope: &Command) -> io::Result<Option<Vec<String>>>
     }
     let mut select = Select::new("Command").filterable(true).filtering(true);
     for (i, command) in commands.iter().enumerate() {
-        select = select.option(
-            DemandOption::new(i)
-                .label(&command.path)
-                .description(summary(command)),
-        );
+        let label = if command.path.is_empty() { "runt" } else { &command.path };
+        select = select.option(DemandOption::new(i).label(label).description(summary(command)));
     }
     let command = commands[select.run()?];
     let answers: Answers = command.args.iter().map(|spec| spec.default.clone()).collect();
-    ask_all(command, answers, vec![], false)
+    ask_all(command, answers, vec![])
         .and_then(|asked| match asked {
             Some((answers, extras)) => review(runtfile, command, answers, extras),
             None => Ok(None),
         })
 }
 
-/// Asks for the required arguments `args` left out, keeping the rest.
+/// Asks for each argument of a named command, starting from what was typed.
 fn fill(
     runtfile: &Runtfile,
     command: &Command,
     answers: Answers,
     extras: Vec<String>,
 ) -> io::Result<Option<Vec<String>>> {
-    match ask_all(command, answers, extras, true)? {
+    match ask_all(command, answers, extras)? {
         Some((answers, extras)) => review(runtfile, command, answers, extras),
         None => Ok(None),
     }
@@ -178,25 +180,20 @@ fn given(
     Some((command, answers, extras))
 }
 
-/// Asks for each argument, or with `only_missing`, for each required one
-/// without an answer. For a command that declares nothing, asks for one
-/// line of arguments. `None` when cancelled.
+/// Asks for each argument, starting from its current answer. For a command
+/// that declares nothing, asks for one line of arguments. `None` when
+/// cancelled.
 fn ask_all(
     command: &Command,
     mut answers: Answers,
     mut extras: Vec<String>,
-    only_missing: bool,
 ) -> io::Result<Option<(Answers, Vec<String>)>> {
     if command.args.is_empty() {
         extras = ask_line(command, &extras)?;
         return Ok(Some((answers, extras)));
     }
     for i in 0..command.args.len() {
-        let spec = &command.args[i];
-        if only_missing && !(spec.required && answers[i].is_none()) {
-            continue;
-        }
-        answers[i] = ask(spec, answers[i].clone())?;
+        answers[i] = ask(&command.args[i], answers[i].clone())?;
         clear_after_gap(command, &mut answers, i);
     }
     Ok(Some((answers, extras)))
