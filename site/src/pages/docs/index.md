@@ -8,28 +8,54 @@ runt reads a Markdown file called `Runtfile` and turns it into a command line. T
 
 ## Install
 
-On macOS or Linux, the quickest way is the install script:
+### macOS and Linux
+
+Run the install script:
 
 ```sh
 curl -fsSL https://josephharrisonlim.com/runt/install.sh | sh
 ```
 
-It downloads the build for your machine from runt's GitHub releases, checks it against the release's checksums, and puts `runt` in `~/.local/bin`. The Linux builds are fully static, so they run on any distribution. Set `RUNT_INSTALL_DIR` to install somewhere else, or `RUNT_VERSION` to pick a release.
+It downloads the build for your machine from runt's GitHub releases, checks it against the release's checksums, and puts `runt` in `~/.local/bin`. The Linux builds are fully static, so they run on any distribution.
 
-With [Homebrew](https://brew.sh/), on macOS or Linux:
+Or use [Homebrew](https://brew.sh/):
 
 ```sh
 brew tap jharrilim/runt
 brew install runt
 ```
 
-On Windows, download the `windows` zip from the [latest release](https://github.com/jharrilim/runt/releases/latest) and put `runt.exe` somewhere on your `PATH`. Windows support is new and has some limits; see [Running runt](./running/#windows).
+### Windows
 
-Or build it from source with [Cargo](https://doc.rust-lang.org/cargo/):
+Open PowerShell and run the install script:
+
+```powershell
+irm https://josephharrisonlim.com/runt/install.ps1 | iex
+```
+
+It downloads the Windows build, checks it against the release's checksums, puts `runt.exe` in `%LOCALAPPDATA%\Programs\runt`, and adds that folder to your `PATH`. Open a new terminal afterwards and `runt --version` should work.
+
+To install by hand instead, download the `windows` zip from the [latest release](https://github.com/jharrilim/runt/releases/latest), unzip it, and put `runt.exe` in a folder that is on your `PATH`.
+
+Commands written in `bash` need a bash to run them, which [Git for Windows](https://gitforwindows.org/) provides. Windows support is new and has a few other limits; see [Running runt](./running/#windows). If you use WSL, follow the Linux instructions inside it.
+
+### From source
+
+Anywhere with [Rust](https://www.rust-lang.org/tools/install):
 
 ```sh
 cargo install --git https://github.com/jharrilim/runt
 ```
+
+### Options for the install scripts
+
+Both scripts read the same environment variables:
+
+| Variable              | What it does                                            |
+| --------------------- | ------------------------------------------------------- |
+| `RUNT_VERSION`        | Installs a specific release, such as `v0.7.0`.          |
+| `RUNT_INSTALL_DIR`    | Installs to a different folder.                         |
+| `RUNT_NO_MODIFY_PATH` | Windows only: set to `1` to leave your `PATH` alone.    |
 
 ## Write a Runtfile
 

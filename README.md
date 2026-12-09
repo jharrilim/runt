@@ -25,11 +25,16 @@ brew tap jharrilim/runt
 brew install runt
 ```
 
-On Windows, download the `windows` zip from the
-[latest release](https://github.com/jharrilim/runt/releases/latest) and put
-`runt.exe` on your `PATH`. Bash blocks need Git Bash; see the
+On Windows, in PowerShell:
+
+```powershell
+irm https://josephharrisonlim.com/runt/install.ps1 | iex
+```
+
+This puts `runt.exe` in `%LOCALAPPDATA%\Programs\runt` and adds it to your
+`PATH`. Commands written in bash need Git for Windows; see the
 [docs](https://josephharrisonlim.com/runt/docs/running/#windows) for the
-other differences.
+other differences on Windows.
 
 From source, anywhere with Rust:
 

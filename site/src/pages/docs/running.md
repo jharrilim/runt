@@ -102,7 +102,7 @@ This only applies to what runt itself prints. Whatever your scripts print is pas
 
 ## Windows
 
-runt runs on Windows, with some differences from macOS and Linux:
+runt runs on Windows; the [quickstart](../#windows) has the install command. There are some differences from macOS and Linux:
 
 - **Bash blocks need a bash.** Git for Windows provides one. Run runt from Git Bash, or make sure Git's `bash` comes before the Windows system directories on your `PATH`; the `bash.exe` there is the WSL launcher, which can't read the script runt gives it.
 - **Python blocks run with `python`**, since Windows installs of Python have no `python3`.

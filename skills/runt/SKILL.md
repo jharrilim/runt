@@ -25,6 +25,7 @@ If `runt` is not installed, tell the user rather than installing it unasked. The
 
 ```sh
 curl -fsSL https://josephharrisonlim.com/runt/install.sh | sh   # macOS or Linux
+irm https://josephharrisonlim.com/runt/install.ps1 | iex         # Windows, in PowerShell
 brew tap jharrilim/runt && brew install runt                    # Homebrew
 cargo install --git https://github.com/jharrilim/runt           # anywhere with Rust
 ```

@@ -118,6 +118,9 @@ const terminal: TermLine[] = [
         </div>
         <a class="button" href={url('/docs/')}>Get started</a>
       </div>
+      <p class="other-install">
+        On Windows? <a href={url('/docs/#windows')}>Install with PowerShell</a>.
+      </p>
     </section>
 
     <section class="demo wrap" data-demo aria-label="A Runtfile and the commands it creates">
@@ -261,6 +264,12 @@ const terminal: TermLine[] = [
     justify-content: center;
     align-items: center;
     gap: 0.9rem;
+  }
+
+  .other-install {
+    margin: 1rem 0 0;
+    font-size: 0.95rem;
+    color: var(--muted);
   }
 
   .install {
