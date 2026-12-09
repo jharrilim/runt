@@ -39,7 +39,8 @@ Tag the version in Cargo.toml and push the tag. GitHub Actions then builds
 runt for every platform, publishes the GitHub release and updates the
 Homebrew formula.
 
-Bump `version` in Cargo.toml and push that commit before running this.
+Bump `version` in Cargo.toml, add a section for it to CHANGELOG.md (it
+becomes the release notes), and push that commit before running this.
 
 - `-n, --dry-run`: show what would be tagged without tagging
 
@@ -61,6 +62,11 @@ if git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null; then
 fi
 if ! git merge-base --is-ancestor HEAD origin/main; then
   echo "This commit isn't on origin/main yet. Push it first." >&2
+  exit 1
+fi
+
+if ! grep -q "^## \\[$version\\]" CHANGELOG.md; then
+  echo "CHANGELOG.md has no section for $version. Add one first: it becomes the release notes." >&2
   exit 1
 fi
 
