@@ -103,6 +103,12 @@ impl Runtfile {
         if let Some(interpreter) = self.interpreters.get(lang) {
             return Ok(interpreter.clone());
         }
+        if lang == "cmd" && !cfg!(windows) {
+            bail!(
+                "The command `{}` has a `cmd` code block, which only runs on Windows.",
+                command.name
+            );
+        }
         if let Some(interpreter) = default_interpreter(lang) {
             return Ok(interpreter);
         }
@@ -128,29 +134,58 @@ pub fn canonical_lang(lang: &str) -> String {
         "ts" => "typescript".to_string(),
         "rb" => "ruby".to_string(),
         "shell" => "sh".to_string(),
+        "ps1" => "powershell".to_string(),
+        "bat" | "batch" => "cmd".to_string(),
         _ => lang,
     }
 }
 
 /// The interpreter used for a (canonical) language when the Runtfile doesn't
-/// say otherwise.
+/// say otherwise: a program and any arguments that go before the script.
+///
+/// An empty interpreter means the script file is run as a program in its own
+/// right, which is how a batch file is run.
 pub fn default_interpreter(lang: &str) -> Option<Vec<String>> {
-    let program = match lang {
-        "bash" => "bash",
-        "sh" => "sh",
-        "zsh" => "zsh",
-        "fish" => "fish",
+    let command: &[&str] = match lang {
+        "bash" => &["bash"],
+        "sh" => &["sh"],
+        "zsh" => &["zsh"],
+        "fish" => &["fish"],
         // Windows installs of Python have no `python3`.
-        "python" if cfg!(windows) => "python",
-        "python" => "python3",
-        "javascript" => "node",
-        "ruby" => "ruby",
-        "perl" => "perl",
-        "php" => "php",
-        "lua" => "lua",
+        "python" if cfg!(windows) => &["python"],
+        "python" => &["python3"],
+        "javascript" => &["node"],
+        "ruby" => &["ruby"],
+        "perl" => &["perl"],
+        "php" => &["php"],
+        "lua" => &["lua"],
+        // `powershell` is the Windows PowerShell every Windows has. Anywhere
+        // else only the cross-platform `pwsh` exists, so it stands in.
+        // Windows refuses to run script files by default; the bypass applies
+        // to this one process and nothing else.
+        "powershell" if cfg!(windows) => {
+            &["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]
+        }
+        "pwsh" if cfg!(windows) => &["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"],
+        "powershell" | "pwsh" => &["pwsh", "-NoProfile", "-File"],
+        "cmd" => &[],
         _ => return None,
     };
-    Some(vec![program.to_string()])
+    Some(command.iter().map(|part| part.to_string()).collect())
+}
+
+/// The text written to the script file for a block of code in a (canonical)
+/// language. Most languages get the code as written.
+pub fn script_text(lang: &str, code: &str) -> String {
+    match lang {
+        // Batch files echo every command unless told not to, and their
+        // labels and `goto` only work reliably with Windows line endings.
+        "cmd" => format!("@echo off\r\n{}", code.replace('\n', "\r\n")),
+        // Windows PowerShell reads a script as the system's legacy encoding
+        // unless it starts with a byte-order mark.
+        "powershell" | "pwsh" => format!("\u{feff}{code}"),
+        _ => code.to_string(),
+    }
 }
 
 /// The file extension a script in this (canonical) language is saved with.
@@ -163,6 +198,8 @@ pub fn extension(lang: &str) -> &str {
         "typescript" => "ts",
         "ruby" => "rb",
         "perl" => "pl",
+        "powershell" | "pwsh" => "ps1",
+        "cmd" => "bat",
         _ => lang,
     }
 }

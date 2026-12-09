@@ -7,7 +7,7 @@ use anyhow::{Context, Result};
 
 use crate::compile::Invocation;
 use crate::locate::Location;
-use crate::runtfile::extension;
+use crate::runtfile::{extension, script_text};
 
 /// The variable holding the full path of the Runtfile in use.
 pub const RUNTFILE: &str = "RUNTFILE";
@@ -49,6 +49,9 @@ impl std::error::Error for SpawnFailure {}
 /// <interpreter...> <file> [args...]
 /// ```
 ///
+/// A language with no interpreter, which is how batch files work, has its
+/// file run directly: `<file> [args...]`.
+///
 /// The script runs in the Runtfile's directory. Declared arguments are also
 /// set as `runt_<name>` environment variables, alongside `RUNTFILE` (the
 /// Runtfile's path) and `RUNTFILE_INVOCATION_DIR` (where runt was called
@@ -62,26 +65,29 @@ pub fn run(
     invocation: &Invocation,
     location: &Location,
 ) -> Result<ExitStatus> {
-    let (program, program_args) = interpreter
-        .split_first()
-        .context("The interpreter for this command is empty")?;
-
     let mut script = tempfile::Builder::new()
         .prefix("runt-")
         .suffix(&format!(".{}", extension(lang)))
         .tempfile()
         .context("Couldn't create a temporary file for the script")?;
-    script.write_all(code.as_bytes())?;
+    script.write_all(script_text(lang, code).as_bytes())?;
     script.flush()?;
     // Closed before it is run: Windows won't let some interpreters read a
     // file another process still has open. It is removed when `script` goes
     // out of scope, after the child exits.
     let script = script.into_temp_path();
 
-    let mut command = Command::new(resolve(program));
+    let mut command = match interpreter.split_first() {
+        Some((program, program_args)) => {
+            let mut command = Command::new(resolve(program));
+            command.args(program_args).arg(&*script);
+            command
+        }
+        // No interpreter: the script is itself the program, as a batch file
+        // is. Started this way, Windows quotes its arguments correctly.
+        None => Command::new(&*script),
+    };
     command
-        .args(program_args)
-        .arg(&*script)
         .args(&invocation.args)
         // Scripts run beside their Runtfile wherever runt was called from.
         .current_dir(&location.dir);
@@ -105,8 +111,12 @@ pub fn run(
             io::ErrorKind::PermissionDenied => "It isn't executable.",
             _ => "It couldn't be started.",
         };
-        anyhow::Error::new(SpawnFailure { source })
-            .context(format!("Couldn't run `{}`. {hint}", interpreter.join(" ")))
+        let what = if interpreter.is_empty() {
+            "the script".to_string()
+        } else {
+            format!("`{}`", interpreter.join(" "))
+        };
+        anyhow::Error::new(SpawnFailure { source }).context(format!("Couldn't run {what}. {hint}"))
     })
 }
 

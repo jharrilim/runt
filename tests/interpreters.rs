@@ -33,6 +33,48 @@ fn built_in_defaults() {
 }
 
 #[test]
+fn powershell_and_cmd_defaults() {
+    // Windows PowerShell on Windows; the cross-platform one everywhere else.
+    let windows_flags = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"];
+    for (info, program) in [("powershell", "powershell"), ("ps1", "powershell"), ("pwsh", "pwsh")] {
+        let runtfile = runtfile_with_block(info);
+        let interpreter = interpreter(&runtfile, "go");
+        if cfg!(windows) {
+            assert_eq!(interpreter[0], program, "for `{info}`");
+            assert_eq!(interpreter[1..], windows_flags, "for `{info}`");
+        } else {
+            assert_eq!(interpreter, ["pwsh", "-NoProfile", "-File"], "for `{info}`");
+        }
+    }
+
+    // A batch file is run directly, so it has no interpreter at all.
+    for info in ["cmd", "bat", "batch"] {
+        let runtfile = runtfile_with_block(info);
+        let command = runtfile.find_command_by_name("go").unwrap();
+        let resolved = runtfile.interpreter_for(command, &command.blocks[0]);
+        if cfg!(windows) {
+            assert_eq!(resolved.unwrap(), Vec::<String>::new(), "for `{info}`");
+        } else {
+            assert!(resolved.is_err(), "for `{info}`");
+        }
+    }
+}
+
+#[test]
+fn scripts_are_written_the_way_their_language_needs() {
+    use runt::runtfile::{extension, script_text};
+
+    assert_eq!(script_text("bash", "echo a\necho b\n"), "echo a\necho b\n");
+    assert_eq!(script_text("cmd", "echo a\necho b\n"), "@echo off\r\necho a\r\necho b\r\n");
+    assert_eq!(script_text("powershell", "Write-Output a"), "\u{feff}Write-Output a");
+    assert_eq!(script_text("pwsh", "Write-Output a"), "\u{feff}Write-Output a");
+
+    assert_eq!(extension("powershell"), "ps1");
+    assert_eq!(extension("pwsh"), "ps1");
+    assert_eq!(extension("cmd"), "bat");
+}
+
+#[test]
 fn untagged_block_defaults_to_bash() {
     let runtfile = runtfile_with_block("");
     let command = runtfile.find_command_by_name("go").unwrap();

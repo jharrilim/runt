@@ -767,3 +767,95 @@ fn a_runtfile_with_windows_line_endings_runs() {
     let help = runt(runtfile, &["--help"]);
     assert!(help.stdout.contains("go    Do it\n"), "{:?}", help.stdout);
 }
+
+// ---- PowerShell and cmd ----
+
+#[test]
+fn pwsh_block_runs_wherever_powershell_7_is_installed() {
+    if !installed("pwsh") {
+        eprintln!("skipped: pwsh is not installed");
+        return;
+    }
+    let runtfile = "# runt\n\n## Go\n\n- `name`: who\n\n```pwsh\nWrite-Output \"Hello $($args[0]) and $env:runt_name\"\nexit 3\n```\n";
+    let run = runt(runtfile, &["go", "ada"]);
+    assert_eq!(run.stdout, "Hello ada and ada\n", "{}", run.stderr);
+    assert_eq!(run.status, 3);
+}
+
+#[cfg(windows)]
+#[test]
+fn powershell_block_runs_with_windows_powershell() {
+    // $PSVersionTable tells Windows PowerShell (5) apart from PowerShell 7.
+    let runtfile = "# runt\n\n## Go\n\n- `name`: who\n- `--loud`: shout\n\n```powershell\nWrite-Output \"Hello $($args[0]), $env:runt_name, loud=$env:runt_loud, v$($PSVersionTable.PSVersion.Major)\"\n```\n";
+    let run = runt(runtfile, &["go", "ada", "--loud"]);
+    assert_eq!(run.status, 0, "{}", run.stderr);
+    assert_eq!(run.stdout, "Hello ada, ada, loud=true, v5\n");
+
+    // `ps1` is the same language.
+    let alias = runt(&one_command("ps1", "Write-Output \"alias $($args[0])\""), &["go", "x"]);
+    assert_eq!(alias.stdout, "alias x\n", "{}", alias.stderr);
+}
+
+#[cfg(windows)]
+#[test]
+fn powershell_exit_status_and_errors_come_through() {
+    let run = runt(&one_command("powershell", "Write-Output before\nexit 7"), &["go"]);
+    assert_eq!((run.status, run.stdout.as_str()), (7, "before\n"), "{}", run.stderr);
+
+    let thrown = runt(&one_command("powershell", "throw 'it broke'"), &["go"]);
+    assert_ne!(thrown.status, 0);
+    assert!(thrown.stderr.contains("it broke"), "{}", thrown.stderr);
+}
+
+#[cfg(windows)]
+#[test]
+fn powershell_scripts_keep_characters_outside_ascii() {
+    // Windows PowerShell misreads a script without a byte-order mark, and
+    // would count this one character as two.
+    let run = runt(&one_command("powershell", "Write-Output ('é'.Length)"), &["go"]);
+    assert_eq!(run.stdout, "1\n", "{}", run.stderr);
+}
+
+#[cfg(windows)]
+#[test]
+fn cmd_block_runs_as_a_batch_file() {
+    let runtfile = "# runt\n\n## Go\n\n- `name`: who\n\n```cmd\necho Hello %1 and %runt_name%\n```\n";
+    let run = runt(runtfile, &["go", "ada"]);
+    assert_eq!(run.status, 0, "{}", run.stderr);
+    // Only what the script echoes: the commands themselves aren't printed.
+    assert_eq!(run.stdout, "Hello ada and ada\n");
+
+    for alias in ["bat", "batch"] {
+        let run = runt(&one_command(alias, "echo alias %1"), &["go", "x"]);
+        assert_eq!(run.stdout, "alias x\n", "{alias}: {}", run.stderr);
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn cmd_block_gets_arguments_with_spaces_whole() {
+    let run = runt(&one_command("cmd", "echo [%~1][%~2]"), &["go", "two words", "three"]);
+    assert_eq!(run.stdout, "[two words][three]\n", "{}", run.stderr);
+}
+
+#[cfg(windows)]
+#[test]
+fn cmd_block_supports_labels_and_exit_statuses() {
+    // `goto` needs Windows line endings in the file, whatever the Runtfile has.
+    let code = "goto :skip\necho not this\n:skip\necho reached\nexit /b 5";
+    let run = runt(&one_command("cmd", code), &["go"]);
+    assert_eq!((run.status, run.stdout.as_str()), (5, "reached\n"), "{}", run.stderr);
+}
+
+#[cfg(not(windows))]
+#[test]
+fn cmd_block_is_refused_away_from_windows() {
+    let run = runt(&one_command("cmd", "echo hi"), &["go"]);
+    assert_eq!(run.status, 1);
+    assert_eq!(run.stdout, "");
+    assert!(run.stderr.contains("`cmd` code block, which only runs on Windows"), "{}", run.stderr);
+
+    // Unless the Runtfile says what to run it with.
+    let overridden = runt(&one_command("cmd sh", "echo hi"), &["go"]);
+    assert!(!overridden.stderr.contains("only runs on Windows"), "{}", overridden.stderr);
+}
