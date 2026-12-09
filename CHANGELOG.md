@@ -9,6 +9,19 @@ The release workflow uses each version's section as its GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- An MCP server for coding agents: `runt --mcp`. It offers every command in
+  the Runtfile as a tool, with its description and its declared arguments as
+  typed inputs, and runs calls exactly as the command line would, returning
+  the output and exit status. It notices when the Runtfile changes.
+- `- Agents: hidden` under a command keeps it, or a whole group, from agents.
+
+### Changed
+
+- Code directly under the Runtfile's title can't declare an argument named
+  `mcp`, which is now runt's own option there.
+
 ## [0.9.0] - 2026-12-09
 
 ### Added

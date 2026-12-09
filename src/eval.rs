@@ -1,7 +1,8 @@
 use std::ffi::OsString;
 use std::fmt;
 use std::io::{self, Write};
-use std::process::{Command, ExitStatus};
+use std::fs::File;
+use std::process::{Command, ExitStatus, Stdio};
 
 use anyhow::{Context, Result};
 
@@ -57,13 +58,16 @@ impl std::error::Error for SpawnFailure {}
 /// Runtfile's path) and `RUNTFILE_INVOCATION_DIR` (where runt was called
 /// from).
 /// Stdin, stdout and stderr are inherited, so the script can talk to the
-/// terminal directly.
+/// terminal directly, unless `output` is given. Then the script's output
+/// and errors both go to that file, in the order they are written, and it
+/// has no input.
 pub fn run(
     interpreter: &[String],
     lang: &str,
     code: &str,
     invocation: &Invocation,
     location: &Location,
+    output: Option<&File>,
 ) -> Result<ExitStatus> {
     let mut script = tempfile::Builder::new()
         .prefix("runt-")
@@ -104,6 +108,13 @@ pub fn run(
         command.env_remove(name);
     }
     command.envs(invocation.env.iter().map(|(name, value)| (name, value)));
+
+    if let Some(output) = output {
+        command
+            .stdin(Stdio::null())
+            .stdout(output.try_clone()?)
+            .stderr(output.try_clone()?);
+    }
 
     command.status().map_err(|source| {
         let hint = match source.kind() {

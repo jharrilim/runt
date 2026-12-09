@@ -43,6 +43,7 @@ Bump `version` in Cargo.toml, add a section for it to CHANGELOG.md (it
 becomes the release notes), and push that commit before running this.
 
 - `-n, --dry-run`: show what would be tagged without tagging
+- Agents: hidden
 
 ```bash
 set -euo pipefail

@@ -68,7 +68,7 @@ This gives `runt test`, `runt db seed 50`, and help for all of them.
 - **Title.** The first `#` heading is the file's title and is never a command. Only one `#` heading is allowed. A paragraph under it is the description at the top of `runt --help`.
 - **Commands.** Every other heading declares a command. Its name is the heading text lowercased with spaces turned into hyphens, so `## List All` is `runt list-all`.
 - **Nesting.** A heading one level deeper than the one above it is a subcommand of it. Do not skip a level (`####` directly under `##` is an error).
-- **Descriptions.** Paragraphs under a heading are its help. The first paragraph is the one-line summary shown in command lists; `--help` on the command shows them all. Formatting is flattened to plain text. Tables and block quotes are ignored, and so are lists apart from argument declarations and dependencies, so keep anything that must appear in help in a paragraph.
+- **Descriptions.** Paragraphs under a heading are its help. The first paragraph is the one-line summary shown in command lists; `--help` on the command shows them all. Formatting is flattened to plain text. Tables and block quotes are ignored, and so are lists apart from argument declarations, dependencies and `Agents:` items, so keep anything that must appear in help in a paragraph.
 - **Code.** One or more fenced code blocks per command. Several blocks run in order, each can be in a different language, and a failing block stops the rest.
 - **Arguments.** With nothing declared, everything after the command name goes to the script: `"$@"` and `$1` in Bash, `sys.argv[1:]` in Python, `process.argv.slice(2)` in JavaScript, `ARGV` in Ruby. Flags are passed through too, except `--help` or `-h` straight after the command name; use `runt <command> -- --help` to send those to the script.
 
@@ -112,6 +112,12 @@ To make a command run others first, add a list item starting with `Depends on:` 
 - **Arguments.** Split like a shell command line (quotes, backslashes) but never run through a shell. Braces refer to the command's own declared arguments: `{env}` is the value, `{files...}` every value of a variadic, `{--tag}` and `{--flag}` forward an option or flag as given. An argument that refers to an unset value is left out. `{{` is a literal brace, and braces in single quotes are literal.
 - **Running.** In listed order, each dependency's own dependencies first. Each command with the same arguments runs once. Everything is checked before anything runs, and the first failure stops the rest with its exit status. Nothing is skipped as up to date.
 - **Rules.** Only commands with code can be dependencies or have them. A loop is an error.
+
+### Agents and MCP
+
+`runt --mcp` serves the Runtfile's commands as MCP tools. If tools from a `runt` MCP server are available, use them to run the project's commands rather than the shell: they take typed inputs and return the output and exit status.
+
+To keep a command from agents, add `- Agents: hidden` under its heading. A hidden command (or every command in a hidden group) isn't offered as a tool, but still works on the command line and as a dependency. `Agents: hidden` is the only setting.
 
 ### Languages and interpreters
 

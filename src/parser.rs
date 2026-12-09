@@ -7,11 +7,14 @@ use la_arena::{Arena, Idx};
 use yaml_rust2::{Yaml, YamlLoader};
 
 use crate::args::{check_together, parse_declaration};
-use crate::compile::{COMPLETIONS_OPTION, FILE_OPTION};
+use crate::compile::{COMPLETIONS_OPTION, FILE_OPTION, MCP_OPTION};
 use crate::deps::{self, Inline};
 use crate::runtfile::{canonical_lang, Block, Command, Runtfile};
 
 const FRONT_MATTER_DELIMITER: &str = "---";
+
+/// The words a list item starts with to say how agents may use a command.
+const AGENTS_MARKER: &str = "Agents:";
 
 /// Parses the Runtfile source into a code-level representation.
 /// This is then used further on to generate a clap CLI.
@@ -120,6 +123,18 @@ pub fn parse(input: &str) -> Result<Runtfile> {
             }
             NodeValue::List(_) => {
                 for item in node.children() {
+                    if let Some(setting) = agents_setting(item) {
+                        let cmd = runtfile.command_mut(cmd_idx);
+                        match setting.as_str() {
+                            "hidden" => cmd.hidden = true,
+                            other => bail!(
+                                "`Agents: {other}` under `{}` isn't a setting runt knows. \
+                                 The only one is `Agents: hidden`.",
+                                display_name(cmd)
+                            ),
+                        }
+                        continue;
+                    }
                     if let Some(found) = deps::read_item(inlines_of(item)) {
                         let cmd = runtfile.command_mut(cmd_idx);
                         let found = found.map_err(|reason| {
@@ -153,11 +168,12 @@ pub fn parse(input: &str) -> Result<Runtfile> {
         .root_command()
         .args
         .iter()
-        .find(|arg| [FILE_OPTION, COMPLETIONS_OPTION].contains(&arg.id().as_str()))
+        .find(|arg| [FILE_OPTION, COMPLETIONS_OPTION, MCP_OPTION].contains(&arg.id().as_str()))
     {
         bail!(
-            "The Runtfile's own command can't declare `{}`: `--{FILE_OPTION}` and \
-             `--{COMPLETIONS_OPTION}` belong to runt there. Rename it, or move it to a command.",
+            "The Runtfile's own command can't declare `{}`: `--{FILE_OPTION}`, \
+             `--{COMPLETIONS_OPTION}` and `--{MCP_OPTION}` belong to runt there. \
+             Rename it, or move it to a command.",
             taken.name
         );
     }
@@ -197,6 +213,7 @@ fn new_command(level: u8) -> Command {
         blocks: vec![],
         args: vec![],
         deps: vec![],
+        hidden: false,
         anchor: String::new(),
         path: String::new(),
         level,
@@ -298,6 +315,17 @@ fn declaration_in<'a>(item: &'a AstNode<'a>) -> Option<(String, String)> {
     }
     let help = rest.trim_start().strip_prefix(':')?;
     Some((declaration, help.trim().to_string()))
+}
+
+/// The words after `Agents:`, when a list item starts with it.
+fn agents_setting<'a>(item: &'a AstNode<'a>) -> Option<String> {
+    let paragraph = item.first_child()?;
+    if !matches!(paragraph.data.borrow().value, NodeValue::Paragraph) {
+        return None;
+    }
+    let text = text_of(paragraph);
+    let setting = text.trim_start().strip_prefix(AGENTS_MARKER)?;
+    Some(setting.trim().to_string())
 }
 
 /// The inline content of a list item's first paragraph, in the terms

@@ -1,11 +1,12 @@
 use runt::compile::{
     build_cli_from_runtfile, match_command, runt_options, styles, COMPLETIONS_OPTION,
-    FILE_OPTION,
+    FILE_OPTION, MCP_OPTION,
 };
 use runt::completions::{self, COMPLETE_COMMAND, SHELLS};
 use runt::deps;
 use runt::eval::{self, SpawnFailure};
 use runt::locate::{self, Location};
+use runt::mcp;
 use runt::parser::parse;
 use runt::runtfile::{ABOUT, VERSION};
 
@@ -56,7 +57,21 @@ fn start() -> Result<ExitCode> {
     if let Some(shell) = leading_option(&mut args, COMPLETIONS_OPTION)? {
         return print_completions(&shell);
     }
-    let location = match leading_option(&mut args, FILE_OPTION)? {
+    let file = leading_option(&mut args, FILE_OPTION)?;
+
+    // `runt --mcp` serves the Runtfile to agents instead of running from it.
+    if args.first().map(String::as_str) == Some(&format!("--{MCP_OPTION}")) {
+        if args.len() > 1 {
+            bail!("`--{MCP_OPTION}` takes nothing after it: runt [--{FILE_OPTION} <PATH>] --{MCP_OPTION}");
+        }
+        let source = match &file {
+            Some(path) => mcp::Source::File(locate::at(Path::new(path))?),
+            None => mcp::Source::Search(env::current_dir()?),
+        };
+        return mcp::serve(source);
+    }
+
+    let location = match file {
         Some(path) => Some(locate::at(Path::new(&path))?),
         None => locate::find_upwards(&env::current_dir()?)?,
     };
@@ -99,7 +114,7 @@ fn run(location: &Location, args: Vec<String>) -> Result<ExitCode> {
     deps::check_literal(&runtfile, &cli)?;
     let matches = cli
         .clone()
-        .get_matches_from(std::iter::once("runt".to_string()).chain(args));
+        .get_matches_from(std::iter::once("runt".to_string()).chain(args.clone()));
 
     // Reaching here with either of these set means it wasn't the first
     // argument, so it wasn't acted on before the Runtfile was read.
@@ -108,6 +123,9 @@ fn run(location: &Location, args: Vec<String>) -> Result<ExitCode> {
     }
     if let Some(shell) = matches.get_one::<String>(COMPLETIONS_OPTION) {
         return print_completions(shell);
+    }
+    if matches.get_flag(MCP_OPTION) {
+        bail!("`--{MCP_OPTION}` has to come first: runt [--{FILE_OPTION} <PATH>] --{MCP_OPTION}");
     }
 
     let invocation = match_command(&runtfile, &matches);
@@ -118,9 +136,10 @@ fn run(location: &Location, args: Vec<String>) -> Result<ExitCode> {
     // Work out everything that will run, dependencies first, and how to run
     // each block, before running any of it. A mistake anywhere is reported
     // before anything has had effects.
-    let invocations = deps::plan(&runtfile, &cli, invocation)?;
+    let plan = deps::plan(&runtfile, &cli, args, invocation)?;
     let mut steps = vec![];
-    for invocation in &invocations {
+    for step in &plan {
+        let invocation = &step.invocation;
         let cmd = &invocation.command;
         for block in &cmd.blocks {
             steps.push((runtfile.interpreter_for(cmd, block)?, block, invocation));
@@ -133,7 +152,7 @@ fn run(location: &Location, args: Vec<String>) -> Result<ExitCode> {
 
     // Blocks run in order, stopping at the first one that fails.
     for (interpreter, block, invocation) in steps {
-        let status = eval::run(&interpreter, block.language(), &block.code, invocation, location)?;
+        let status = eval::run(&interpreter, block.language(), &block.code, invocation, location, None)?;
         let code = eval::exit_code(status);
         if code != 0 {
             return Ok(ExitCode::from(code));

@@ -71,7 +71,7 @@ fn suggests_subcommands() {
 
 #[test]
 fn suggests_options_once_a_dash_is_typed() {
-    assert_eq!(suggest(&["-"]), ["--file", "--completions", "--help", "--version"]);
+    assert_eq!(suggest(&["-"]), ["--file", "--completions", "--mcp", "--help", "--version"]);
     assert_eq!(
         suggest(&["deploy", "-"]),
         ["--tag", "--region", "--dry-run", "--help"]

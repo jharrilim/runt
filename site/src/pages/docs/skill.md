@@ -26,7 +26,7 @@ The skill only gives your agent instructions. It does not install runt itself, s
 
 - **To look before it runs.** It lists the available commands with `runt --help` and prefers them over working out the underlying shell commands again.
 - **How runt behaves.** Exit codes pass through, a command without code is a group that prints help, and scripts run in the directory the Runtfile is in.
-- **The rules for writing a Runtfile.** One title, how headings nest, what counts as a description, and one code block per command.
+- **The rules for writing a Runtfile.** One title, how headings nest, what counts as a description, how a command's code blocks run, and how to declare arguments and dependencies.
 - **Languages and interpreters.** The built-in languages, and both ways of choosing a different interpreter.
 - **What runt's errors mean**, and how to fix each one.
 
@@ -41,6 +41,10 @@ Once the skill is installed, requests like these work without further explanatio
 - "Move the scripts in our README into a Runtfile."
 - "Make the Python commands in the Runtfile run with uv."
 - "Why does `runt deploy` print help instead of running?"
+
+## Your commands as tools
+
+The skill teaches an agent about runt. To also give it your Runtfile's commands as tools it can call, with their arguments described and checked, add the [MCP server](../mcp/).
 
 ## Read it yourself
 

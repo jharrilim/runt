@@ -120,5 +120,6 @@ If you use WSL, install the Linux build inside it and none of this applies.
 | ----------------- | ---------------------------------------------------- |
 | `--help`, `-h`    | Lists the commands here. Works on any command too.   |
 | `--version`, `-V` | Prints runt's version.                               |
+| `--mcp`           | Serves the commands to agents. See [MCP server](../mcp/). |
 
-`runt --help`, `runt --version` and `runt --completions` work in any directory, with or without a Runtfile.
+`runt --help`, `runt --version`, `runt --completions` and `runt --mcp` work in any directory, with or without a Runtfile.

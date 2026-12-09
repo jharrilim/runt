@@ -305,6 +305,20 @@ Dependencies run in order, each at most once, and a failure stops the rest.
 Braces pass on the command's own arguments: `{env}` is a value, `{files...}`
 all of a list, and `{--release}` an option or flag in the form it was given.
 
+## Agents
+
+runt can serve your Runtfile's commands to coding agents as tools, over
+MCP. Descriptions become tool descriptions, and declared arguments become
+typed inputs that are checked before anything runs. For Claude Code:
+
+```bash
+claude mcp add --scope user runt -- runt --mcp
+```
+
+Add `- Agents: hidden` under a command to keep it from agents. See
+[MCP server](https://josephharrisonlim.com/runt/docs/mcp/) for other agents
+and the details.
+
 ## Changelog
 
 See [CHANGELOG.md](./CHANGELOG.md) for what changed in each release.

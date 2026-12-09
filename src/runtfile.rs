@@ -45,6 +45,8 @@ pub struct Command {
     pub args: Vec<ArgSpec>,
     /// Commands to run first, in order.
     pub deps: Vec<Dependency>,
+    /// Kept from agents: `- Agents: hidden`. Not served over MCP.
+    pub hidden: bool,
     /// The anchor GitHub gives the heading, which links to it use.
     pub anchor: String,
     /// The names that select this command after `runt`, such as `db up`.

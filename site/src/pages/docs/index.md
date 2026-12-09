@@ -102,6 +102,7 @@ The paragraph under the heading became the command's help text. Run `runt --help
 <span class="c-header">Options:</span>
       <span class="c-literal">--file</span> <span class="c-placeholder">&lt;PATH&gt;</span>          Use this Runtfile; must come first
       <span class="c-literal">--completions</span> <span class="c-placeholder">&lt;SHELL&gt;</span>  Print completions for bash, zsh or fish
+      <span class="c-literal">--mcp</span>                  Serve the commands to agents over MCP
   <span class="c-literal">-h</span>, <span class="c-literal">--help</span>                 Print help
   <span class="c-literal">-V</span>, <span class="c-literal">--version</span>              Print version</code></pre>
 

@@ -15,6 +15,7 @@ const PASSTHROUGH: &str = "__passthrough";
 /// are acted on before the Runtfile is read, when they come first.
 pub const FILE_OPTION: &str = "file";
 pub const COMPLETIONS_OPTION: &str = "completions";
+pub const MCP_OPTION: &str = "mcp";
 
 /// The colours of help and usage errors, when the terminal supports them.
 /// They follow the logo: orange-yellow headings and the prompt's green.
@@ -30,7 +31,7 @@ pub fn styles() -> Styles {
 }
 
 /// runt's own options, for the top-level command.
-pub fn runt_options() -> [Arg; 2] {
+pub fn runt_options() -> [Arg; 3] {
     [
         Arg::new(FILE_OPTION)
             .long(FILE_OPTION)
@@ -42,6 +43,10 @@ pub fn runt_options() -> [Arg; 2] {
             .value_parser(PossibleValuesParser::new(SHELLS))
             .hide_possible_values(true)
             .help("Print completions for bash, zsh or fish"),
+        Arg::new(MCP_OPTION)
+            .long(MCP_OPTION)
+            .action(ArgAction::SetTrue)
+            .help("Serve the commands to agents over MCP"),
     ]
 }
 

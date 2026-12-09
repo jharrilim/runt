@@ -423,14 +423,28 @@ pub fn check_literal(runtfile: &Runtfile, cli: &ClapCommand) -> Result<()> {
     Ok(())
 }
 
+/// One command to run, and the command line that runs it.
+#[derive(Debug, Clone)]
+pub struct Step {
+    /// What would be typed after `runt` to run this step on its own.
+    pub words: Vec<String>,
+    pub invocation: Invocation,
+}
+
 /// Everything to run for `invocation`, in order: its dependencies, theirs
 /// before them, and the command itself last. A command run with the same
-/// arguments twice is only included the first time.
-pub fn plan(runtfile: &Runtfile, cli: &ClapCommand, invocation: Invocation) -> Result<Vec<Invocation>> {
+/// arguments twice is only included the first time. `words` is the command
+/// line, after `runt`, that asked for `invocation`.
+pub fn plan(
+    runtfile: &Runtfile,
+    cli: &ClapCommand,
+    words: Vec<String>,
+    invocation: Invocation,
+) -> Result<Vec<Step>> {
     let mut steps = vec![];
     let mut seen = HashSet::new();
     add_dependencies(runtfile, cli, &invocation, &mut seen, &mut steps)?;
-    steps.push(invocation);
+    steps.push(Step { words, invocation });
     Ok(steps)
 }
 
@@ -439,7 +453,7 @@ fn add_dependencies(
     cli: &ClapCommand,
     invocation: &Invocation,
     seen: &mut HashSet<(Idx<Command>, Vec<String>)>,
-    steps: &mut Vec<Invocation>,
+    steps: &mut Vec<Step>,
 ) -> Result<()> {
     let command = &invocation.command;
     for dep in &command.deps {
@@ -450,7 +464,14 @@ fn add_dependencies(
         }
         let dependency = invoke(runtfile, cli, command, dep, &args)?;
         add_dependencies(runtfile, cli, &dependency, seen, steps)?;
-        steps.push(dependency);
+        let words = runtfile
+            .command(target)
+            .path
+            .split_whitespace()
+            .map(String::from)
+            .chain(args)
+            .collect();
+        steps.push(Step { words, invocation: dependency });
     }
     Ok(())
 }
