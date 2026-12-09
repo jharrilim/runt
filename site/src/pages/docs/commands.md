@@ -61,7 +61,7 @@ A heading attaches to the nearest heading above it that is one level up. Skippin
 
 ## Groups
 
-A command with no code block of its own is a group. Running it prints the commands inside it instead of doing anything:
+A command with no code block of its own is a group. Running it in a terminal lets you [pick one of its commands](../interactive/). Anywhere else, such as in a script, it prints the commands inside it instead of doing anything:
 
 ```sh
 runt containers
