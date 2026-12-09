@@ -1,6 +1,6 @@
 [package]
 name = "runt"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 description = "A polyglot command runner that turns a Markdown Runtfile into a CLI"
 license = "MIT"
