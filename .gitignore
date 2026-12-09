@@ -1,2 +1,6 @@
 /target
 *.tar.gz
+
+# Local installs of the agent skill (npx skills add ./)
+/.claude/skills/
+/skills-lock.json

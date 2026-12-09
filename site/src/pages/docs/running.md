@@ -63,6 +63,8 @@ Zsh, in `~/.zshrc`, after `compinit`:
 source <(runt --completions zsh)
 ```
 
+Put this line near the end of `~/.zshrc`. Each time `compinit` runs, it clears the completions registered before it, and some tools' setup scripts run it again, among them zsh frameworks and the Heroku CLI. If Tab lists files instead of commands, move runt's line below theirs.
+
 Fish, in `~/.config/fish/config.fish`:
 
 ```sh

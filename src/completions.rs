@@ -39,7 +39,8 @@ complete -o default -F _runt runt
 const ZSH: &str = r#"#compdef runt
 # runt completions for zsh. Load with:
 #   source <(runt --completions zsh)
-# or save this as a file named _runt somewhere on your $fpath.
+# near the end of ~/.zshrc, after anything that runs compinit (running it
+# again clears this), or save this as a file named _runt on your $fpath.
 _runt() {
     local -a candidates
     candidates=("${(@f)$(runt __complete zsh -- "${(@)words[2,CURRENT]}" 2>/dev/null)}")

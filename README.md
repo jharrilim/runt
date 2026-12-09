@@ -88,7 +88,7 @@ shell's startup file:
 
 ```bash
 eval "$(runt --completions bash)"     # bash
-source <(runt --completions zsh)      # zsh, after compinit
+source <(runt --completions zsh)      # zsh, after anything that runs compinit
 runt --completions fish | source      # fish
 ```
 
