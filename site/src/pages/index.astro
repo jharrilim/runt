@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Kitten from '../components/Kitten.astro';
+import YarnKitten from '../components/YarnKitten.astro';
 import { url } from '../nav';
 
 const INSTALL = 'curl -fsSL https://josephharrisonlim.com/runt/install.sh | sh';
@@ -161,6 +162,7 @@ const terminal: TermLine[] = [
     </section>
 
     <section class="how wrap">
+      <div class="yarn"><YarnKitten /></div>
       <h2>Features</h2>
       <div class="cards">
         <article>
@@ -473,6 +475,15 @@ const terminal: TermLine[] = [
   .closing h2 {
     font-size: clamp(1.7rem, 3.6vw, 2.3rem);
     margin: 0 0 1rem;
+  }
+
+  .yarn {
+    width: min(100%, 21rem);
+    margin: 0 auto 1.25rem;
+  }
+
+  .how h2 {
+    text-align: center;
   }
 
   .cards {
