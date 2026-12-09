@@ -112,8 +112,13 @@ The first word after the opening fence is the language, and it decides what runs
 | `javascript`, `js`   | `node`    |
 | `ruby`, `rb`         | `ruby`    |
 | `perl`, `php`, `lua` | itself    |
+| `powershell`, `ps1`  | Windows PowerShell (`pwsh` off Windows) |
+| `pwsh`               | PowerShell 7 |
+| `cmd`, `bat`         | a batch file, Windows only |
 
 runt saves the block to a temporary file and runs `<interpreter> <file> [args...]`.
+
+On Windows, `bash` blocks only work if a bash is installed (Git for Windows). For commands that must run on a plain Windows machine, use `powershell` or `cmd` blocks; arguments are `$args[0]` and `$env:runt_name` in PowerShell, and `%1` and `%runt_name%` in cmd. A `cmd` block gets `@echo off` added for it.
 
 To use a different interpreter for one block, write the command after the language:
 

@@ -9,6 +9,15 @@ The release workflow uses each version's section as its GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- PowerShell and cmd code blocks, so commands can run on Windows with nothing
+  extra installed. `powershell` (or `ps1`) runs with Windows PowerShell, and
+  with `pwsh` on macOS and Linux; `pwsh` always means PowerShell 7; `cmd` (or
+  `bat`, `batch`) is saved as a batch file and run directly, on Windows only.
+- A PowerShell install script for Windows:
+  `irm https://josephharrisonlim.com/runt/install.ps1 | iex`.
+
 ## [0.7.0] - 2026-12-08
 
 ### Breaking

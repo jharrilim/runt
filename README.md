@@ -196,6 +196,9 @@ the opening fence is the language, which decides how the block is run:
 | `javascript`, `js`   | `node`    |
 | `ruby`, `rb`         | `ruby`    |
 | `perl`, `php`, `lua` | itself    |
+| `powershell`, `ps1`  | PowerShell |
+| `pwsh`               | PowerShell 7 |
+| `cmd`, `bat`         | a batch file (Windows) |
 
 A command can have several code blocks. They run in order, each can be in
 a different language, and a failing block stops the rest.

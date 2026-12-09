@@ -16,6 +16,8 @@ Everything you type after the command's name is passed to its script, in order. 
 | Python     | `sys.argv[1]`     | `sys.argv[1:]`          |
 | JavaScript | `process.argv[2]` | `process.argv.slice(2)` |
 | Ruby       | `ARGV[0]`         | `ARGV`                  |
+| PowerShell | `$args[0]`        | `$args`                 |
+| cmd        | `%1`              | `%*`                    |
 
 Arguments that look like flags are passed through as well, which makes it easy to wrap another tool:
 

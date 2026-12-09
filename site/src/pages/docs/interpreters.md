@@ -8,14 +8,17 @@ The code for a command goes in a fenced code block under its heading. The first 
 
 ## Built-in languages
 
-| Language             | Runs with |
-| -------------------- | --------- |
-| `bash`, or no tag    | `bash`    |
-| `sh`, `zsh`, `fish`  | itself    |
-| `python`, `py`       | `python3` |
-| `javascript`, `js`   | `node`    |
-| `ruby`, `rb`         | `ruby`    |
-| `perl`, `php`, `lua` | itself    |
+| Language                 | Runs with                                  |
+| ------------------------ | ------------------------------------------ |
+| `bash`, or no tag        | `bash`                                     |
+| `sh`, `zsh`, `fish`      | itself                                     |
+| `python`, `py`           | `python3` (`python` on Windows)            |
+| `javascript`, `js`       | `node`                                     |
+| `ruby`, `rb`             | `ruby`                                     |
+| `perl`, `php`, `lua`     | itself                                     |
+| `powershell`, `ps1`      | Windows PowerShell (`pwsh` off Windows)    |
+| `pwsh`                   | PowerShell 7                               |
+| `cmd`, `bat`, `batch`    | a batch file, on Windows only              |
 
 ````md
 ## Count
@@ -28,6 +31,29 @@ import os
 print(len(os.listdir(".")))
 ```
 ````
+
+## PowerShell and cmd
+
+These are for commands that should run natively on Windows, with no extra tools installed.
+
+````md
+## Clean
+
+Remove the build folder
+
+```powershell
+Remove-Item -Recurse -Force build -ErrorAction SilentlyContinue
+Write-Output "Cleaned $($args[0])"
+```
+````
+
+- **`powershell`** runs with the Windows PowerShell that every Windows machine has. On macOS and Linux, where that doesn't exist, it runs with `pwsh` instead, so the same block can work everywhere PowerShell 7 is installed.
+- **`pwsh`** always means PowerShell 7.
+- **`cmd`** blocks are saved as a batch file and run directly. runt puts `@echo off` at the top, so only what your script prints is shown. They only run on Windows.
+
+Windows refuses to run PowerShell script files by default. runt passes `-ExecutionPolicy Bypass` for the one process it starts, which doesn't change any setting on the machine.
+
+Arguments arrive as `$args[0]` and `$env:runt_name` in PowerShell, and as `%1` and `%runt_name%` in cmd.
 
 ## Several blocks
 

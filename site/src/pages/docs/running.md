@@ -106,7 +106,7 @@ runt runs on Windows; the [quickstart](../#windows) has the install command. The
 
 - **Bash blocks need a bash.** Git for Windows provides one. Run runt from Git Bash, or make sure Git's `bash` comes before the Windows system directories on your `PATH`; the `bash.exe` there is the WSL launcher, which can't read the script runt gives it.
 - **Python blocks run with `python`**, since Windows installs of Python have no `python3`.
-- **PowerShell and cmd blocks aren't supported yet.**
+- **PowerShell and cmd blocks work out of the box**, with nothing extra to install. See [Code and interpreters](../interpreters/#powershell-and-cmd).
 - **Completions are for bash, zsh and fish only**, so there are none for PowerShell.
 - **Ctrl-C isn't handled specially.** runt stops along with the script and doesn't report an interrupt status.
 
