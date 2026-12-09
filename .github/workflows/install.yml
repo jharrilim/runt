@@ -1,0 +1,88 @@
+name: Install scripts
+
+# Runs the install scripts on real machines against the latest release, to
+# check that the one-liners in the docs work. It runs when a script changes,
+# and weekly, so that a release or a change at GitHub that breaks them is
+# noticed.
+on:
+  push:
+    paths:
+      - 'site/public/install.sh'
+      - 'site/public/install.ps1'
+      - '.github/workflows/install.yml'
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    name: install.sh (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install
+        run: cat site/public/install.sh | RUNT_INSTALL_DIR="$RUNNER_TEMP/runt-bin" sh
+
+      - name: Use it
+        run: |
+          "$RUNNER_TEMP/runt-bin/runt" --version
+          cd "$RUNNER_TEMP" && printf '# Test\n\n## Hello\n\n```sh\necho "Hello, $1!"\n```\n' > Runtfile
+          test "$("$RUNNER_TEMP/runt-bin/runt" hello install)" = "Hello, install!"
+
+  alpine:
+    # A distribution with a different C library and no curl or bash: this
+    # checks the static build and the script's wget path.
+    name: install.sh (alpine)
+    runs-on: ubuntu-latest
+    container: alpine:latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install
+        run: cat site/public/install.sh | RUNT_INSTALL_DIR=/tmp/runt-bin sh
+
+      - name: Use it
+        run: |
+          /tmp/runt-bin/runt --version
+          cd /tmp && printf '# Test\n\n## Hello\n\n```sh\necho "Hello, $1!"\n```\n' > Runtfile
+          test "$(/tmp/runt-bin/runt hello install)" = "Hello, install!"
+
+  windows:
+    name: install.ps1 (${{ matrix.shell }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # PowerShell 7, and the Windows PowerShell 5.1 that ships with Windows.
+        shell: [pwsh, powershell]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install
+        # Piped into Invoke-Expression, the way the docs say to run it.
+        run: |
+          $env:RUNT_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'runt-bin'
+          Get-Content -Raw site/public/install.ps1 | Invoke-Expression
+
+      - name: Use it
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'runt-bin'
+          & "$dir\runt.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw 'runt --version failed' }
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if (($userPath -split ';') -notcontains $dir) { throw "the install folder wasn't added to the user PATH" }
+          Set-Location $env:RUNNER_TEMP
+          Set-Content -Path Runtfile -Value "# Test`n`n## Hello`n`n``````python`nimport sys`nprint('Hello, ' + sys.argv[1] + '!')`n```````n"
+          $out = & "$dir\runt.exe" hello install
+          if ($out -ne 'Hello, install!') { throw "unexpected output: $out" }
