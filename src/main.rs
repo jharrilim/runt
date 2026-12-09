@@ -3,6 +3,7 @@ use runt::compile::{
     FILE_OPTION,
 };
 use runt::completions::{self, COMPLETE_COMMAND, SHELLS};
+use runt::deps;
 use runt::eval::{self, SpawnFailure};
 use runt::locate::{self, Location};
 use runt::parser::parse;
@@ -93,7 +94,12 @@ fn run(location: &Location, args: Vec<String>) -> Result<ExitCode> {
         .with_context(|| format!("Couldn't read the Runtfile `{}`", location.file.display()))?;
     let runtfile = parse(&source)?;
     let cli = build_cli_from_runtfile(&runtfile);
-    let matches = cli.get_matches_from(std::iter::once("runt".to_string()).chain(args));
+    // Dependencies with fixed arguments are checked whatever is run, like
+    // the rest of the Runtfile.
+    deps::check_literal(&runtfile, &cli)?;
+    let matches = cli
+        .clone()
+        .get_matches_from(std::iter::once("runt".to_string()).chain(args));
 
     // Reaching here with either of these set means it wasn't the first
     // argument, so it wasn't acted on before the Runtfile was read.
@@ -105,16 +111,20 @@ fn run(location: &Location, args: Vec<String>) -> Result<ExitCode> {
     }
 
     let invocation = match_command(&runtfile, &matches);
-    let cmd = &invocation.command;
-    if !cmd.has_code() {
-        bail!("The command `{}` has no code block to run", cmd.name);
+    if !invocation.command.has_code() {
+        bail!("The command `{}` has no code block to run", invocation.command.name);
     }
 
-    // Work out how to run every block before running any of them, so an
-    // unknown language is reported before the first block has had effects.
+    // Work out everything that will run, dependencies first, and how to run
+    // each block, before running any of it. A mistake anywhere is reported
+    // before anything has had effects.
+    let invocations = deps::plan(&runtfile, &cli, invocation)?;
     let mut steps = vec![];
-    for block in &cmd.blocks {
-        steps.push((runtfile.interpreter_for(cmd, block)?, block));
+    for invocation in &invocations {
+        let cmd = &invocation.command;
+        for block in &cmd.blocks {
+            steps.push((runtfile.interpreter_for(cmd, block)?, block, invocation));
+        }
     }
 
     // Ctrl-C reaches the script as well as runt. Staying alive until the
@@ -122,8 +132,8 @@ fn run(location: &Location, args: Vec<String>) -> Result<ExitCode> {
     stay_alive_on_interrupt();
 
     // Blocks run in order, stopping at the first one that fails.
-    for (interpreter, block) in steps {
-        let status = eval::run(&interpreter, block.language(), &block.code, &invocation, location)?;
+    for (interpreter, block, invocation) in steps {
+        let status = eval::run(&interpreter, block.language(), &block.code, invocation, location)?;
         let code = eval::exit_code(status);
         if code != 0 {
             return Ok(ExitCode::from(code));

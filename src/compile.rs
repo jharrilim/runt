@@ -2,7 +2,7 @@ use crate::args::{ArgSpec, Constraint, Kind};
 use crate::completions::SHELLS;
 use crate::runtfile::{Command, Runtfile, VERSION};
 use clap::builder::styling::{AnsiColor, Effects, Styles};
-use clap::builder::PossibleValuesParser;
+use clap::builder::{PossibleValuesParser, StyledStr};
 use clap::{Arg, ArgAction, ArgMatches, Command as ClapCommand};
 
 /// The id of the positional that collects arguments runt doesn't interpret:
@@ -58,6 +58,9 @@ pub struct Invocation {
     /// script's environment, so one inherited from the shell can't pose as
     /// an argument.
     pub unset: Vec<String>,
+    /// Each declared argument's values by name, for passing on to
+    /// dependencies. A flag that was passed has the value `true`.
+    pub values: Vec<(String, Vec<String>)>,
 }
 
 pub fn build_cli_from_runtfile(runtfile: &Runtfile) -> ClapCommand {
@@ -87,6 +90,10 @@ fn build_command(runtfile: &Runtfile, cmd: &Command, name: &str) -> ClapCommand 
     }
     if cmd.description.contains("\n\n") {
         command = command.long_about(cmd.description.clone());
+    }
+
+    if !cmd.deps.is_empty() {
+        command = with_dependencies(runtfile, cmd, command);
     }
 
     if !cmd.has_code() {
@@ -128,6 +135,44 @@ fn build_command(runtfile: &Runtfile, cmd: &Command, name: &str) -> ClapCommand 
         command = command.subcommand(build_command(runtfile, subcommand, &subcommand.name));
     }
     command
+}
+
+/// Lists a command's dependencies in its help, between its description
+/// and its usage.
+fn with_dependencies(runtfile: &Runtfile, cmd: &Command, command: ClapCommand) -> ClapCommand {
+    let styles = styles();
+    let header = styles.get_header();
+    let literal = styles.get_literal();
+    let placeholder = styles.get_placeholder();
+
+    let listed: Vec<String> = cmd
+        .deps
+        .iter()
+        .map(|dep| {
+            let target = dep.target.map(|target| runtfile.command(target));
+            let name = match target {
+                Some(target) if !target.path.is_empty() => target.path.as_str(),
+                _ => "runt",
+            };
+            let mut shown = format!("{literal}{name}{literal:#}");
+            if !dep.written.is_empty() {
+                shown.push_str(&format!(" {placeholder}{}{placeholder:#}", dep.written));
+            }
+            shown
+        })
+        .collect();
+    let line = format!("{header}Depends on:{header:#} {}", listed.join(", "));
+
+    // The line goes in through `before_help` rather than straight into the
+    // template, so braces in it aren't read as template tags.
+    let template = if cmd.description.is_empty() {
+        "{before-help}{usage-heading} {usage}\n\n{all-args}{after-help}"
+    } else {
+        "{about-with-newline}\n{before-help}{usage-heading} {usage}\n\n{all-args}{after-help}"
+    };
+    command
+        .before_help(StyledStr::from(line))
+        .help_template(template)
 }
 
 fn build_arg(spec: &ArgSpec) -> Arg {
@@ -203,6 +248,7 @@ fn resolve(runtfile: &Runtfile, matches: &ArgMatches, cmd: &Command) -> Invocati
         args: vec![],
         env: vec![],
         unset: vec![],
+        values: vec![],
     };
 
     for spec in &cmd.args {
@@ -216,6 +262,7 @@ fn resolve(runtfile: &Runtfile, matches: &ArgMatches, cmd: &Command) -> Invocati
                 .unwrap_or_default(),
         };
 
+        invocation.values.push((spec.name.clone(), values.clone()));
         if values.is_empty() {
             invocation.unset.push(spec.env_name());
             continue;

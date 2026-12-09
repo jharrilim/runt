@@ -68,7 +68,7 @@ This gives `runt test`, `runt db seed 50`, and help for all of them.
 - **Title.** The first `#` heading is the file's title and is never a command. Only one `#` heading is allowed. A paragraph under it is the description at the top of `runt --help`.
 - **Commands.** Every other heading declares a command. Its name is the heading text lowercased with spaces turned into hyphens, so `## List All` is `runt list-all`.
 - **Nesting.** A heading one level deeper than the one above it is a subcommand of it. Do not skip a level (`####` directly under `##` is an error).
-- **Descriptions.** Paragraphs under a heading are its help. The first paragraph is the one-line summary shown in command lists; `--help` on the command shows them all. Formatting is flattened to plain text. Tables and block quotes are ignored, and so are lists apart from argument declarations, so keep anything that must appear in help in a paragraph.
+- **Descriptions.** Paragraphs under a heading are its help. The first paragraph is the one-line summary shown in command lists; `--help` on the command shows them all. Formatting is flattened to plain text. Tables and block quotes are ignored, and so are lists apart from argument declarations and dependencies, so keep anything that must appear in help in a paragraph.
 - **Code.** One or more fenced code blocks per command. Several blocks run in order, each can be in a different language, and a failing block stops the rest.
 - **Arguments.** With nothing declared, everything after the command name goes to the script: `"$@"` and `$1` in Bash, `sys.argv[1:]` in Python, `process.argv.slice(2)` in JavaScript, `ARGV` in Ruby. Flags are passed through too, except `--help` or `-h` straight after the command name; use `runt <command> -- --help` to send those to the script.
 
@@ -99,6 +99,19 @@ echo "Deploying $runt_tag to $runt_env"
 - **Lists of values.** Read a `files...` argument from the script's arguments (`"$@"`); the variable holds the same values one per line.
 - **Strictness.** A command that declares arguments rejects anything it doesn't recognise. Extra arguments go after `--`. A command with declared arguments must have a code block.
 - **Notes.** List items that don't start with inline code and a colon are ignored, so ordinary notes are safe. Avoid writing a note as `` `something`: text ``, which would be read as a declaration.
+
+### Dependencies
+
+To make a command run others first, add a list item starting with `Depends on:` and link to their headings. Arguments for a dependency go in inline code right after its link:
+
+```markdown
+- Depends on: [Build](#build) `--release`, [Test](#test) `{env} --tag={tag}`
+```
+
+- **Links.** A link is `(#anchor)`, the anchor GitHub gives the heading: lowercased, punctuation removed, spaces as hyphens. Subcommands use their own heading only (`### Up` is `#up`), and a repeated heading gets `-1`, `-2`. Links outside a `Depends on:` item are ordinary links. Dependencies must be in the same Runtfile.
+- **Arguments.** Split like a shell command line (quotes, backslashes) but never run through a shell. Braces refer to the command's own declared arguments: `{env}` is the value, `{files...}` every value of a variadic, `{--tag}` and `{--flag}` forward an option or flag as given. An argument that refers to an unset value is left out. `{{` is a literal brace, and braces in single quotes are literal.
+- **Running.** In listed order, each dependency's own dependencies first. Each command with the same arguments runs once. Everything is checked before anything runs, and the first failure stops the rest with its exit status. Nothing is skipped as up to date.
+- **Rules.** Only commands with code can be dependencies or have them. A loop is an error.
 
 ### Languages and interpreters
 
@@ -149,6 +162,8 @@ Because anything after the language is read as a command, do not put other attri
 - **"Couldn't run `<program>`"**: the interpreter is not installed or not on `PATH`.
 - **"only have one `#` title"** or **"skips a level"**: fix the heading levels as described under Rules.
 - **"Can't read the argument"**: a list item under that command looks like a declaration but isn't valid; the message says why.
+- **"depends on … which can't run with those arguments"**: a dependency's arguments don't fit what that command declares. Check the inline code after its link.
+- **"doesn't match any command's heading"**: a dependency link's anchor is wrong, often after renaming a heading.
 - **"unexpected argument"**: the command declares its arguments and this isn't one of them. Check `runt <command> --help`, or pass it after `--`.
 - **A command prints help and exits 2 instead of running**: it has no code block under its heading, or the code block is under a different heading than intended.
 

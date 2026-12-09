@@ -8,6 +8,7 @@ use yaml_rust2::{Yaml, YamlLoader};
 
 use crate::args::{check_together, parse_declaration};
 use crate::compile::{COMPLETIONS_OPTION, FILE_OPTION};
+use crate::deps::{self, Inline};
 use crate::runtfile::{canonical_lang, Block, Command, Runtfile};
 
 const FRONT_MATTER_DELIMITER: &str = "---";
@@ -33,6 +34,7 @@ pub fn parse(input: &str) -> Result<Runtfile> {
     let mut cmd_idx: Idx<Command> = root_cmd;
     let mut front_matter: Option<String> = None;
     let mut has_title = false;
+    let mut anchors = HashMap::new();
 
     // Only top-level blocks matter: headings declare commands, and the
     // paragraphs and code blocks after a heading belong to its command.
@@ -49,6 +51,7 @@ pub fn parse(input: &str) -> Result<Runtfile> {
                     .collect::<Vec<_>>()
                     .join("-")
                     .to_lowercase();
+                let anchor = deps::anchor(title, &mut anchors);
 
                 // The first top-level heading is the title of the Runtfile.
                 if heading.level == 1 {
@@ -59,7 +62,9 @@ pub fn parse(input: &str) -> Result<Runtfile> {
                         );
                     }
                     has_title = true;
-                    runtfile.command_mut(root_cmd).name = name;
+                    let root = runtfile.command_mut(root_cmd);
+                    root.name = name;
+                    root.anchor = anchor;
                     cmd_idx = root_cmd;
                     continue;
                 }
@@ -73,7 +78,14 @@ pub fn parse(input: &str) -> Result<Runtfile> {
                     );
                 };
                 let mut command = new_command(heading.level);
+                let parent_path = &runtfile.command(parent_index).path;
+                command.path = if parent_path.is_empty() {
+                    name.clone()
+                } else {
+                    format!("{parent_path} {name}")
+                };
                 command.name = name;
+                command.anchor = anchor;
                 let index = runtfile.add_command(command);
                 runtfile.command_mut(parent_index).subcommands.push(index);
                 cmd_idx = index;
@@ -108,6 +120,17 @@ pub fn parse(input: &str) -> Result<Runtfile> {
             }
             NodeValue::List(_) => {
                 for item in node.children() {
+                    if let Some(found) = deps::read_item(inlines_of(item)) {
+                        let cmd = runtfile.command_mut(cmd_idx);
+                        let found = found.map_err(|reason| {
+                            anyhow!(
+                                "Can't read the dependencies of `{}`: {reason}.",
+                                display_name(cmd)
+                            )
+                        })?;
+                        cmd.deps.extend(found);
+                        continue;
+                    }
                     let Some((declaration, help)) = declaration_in(item) else {
                         continue;
                     };
@@ -153,6 +176,13 @@ pub fn parse(input: &str) -> Result<Runtfile> {
         }
     }
 
+    for (_, cmd) in runtfile.commands.iter() {
+        deps::check_references(cmd).map_err(|reason| {
+            anyhow!("In the dependencies of `{}`: {reason}.", display_name(cmd))
+        })?;
+    }
+    deps::resolve(&mut runtfile)?;
+
     if let Some(front_matter) = front_matter {
         runtfile.interpreters = parse_front_matter(&front_matter)?;
     }
@@ -166,6 +196,9 @@ fn new_command(level: u8) -> Command {
         description: String::new(),
         blocks: vec![],
         args: vec![],
+        deps: vec![],
+        anchor: String::new(),
+        path: String::new(),
         level,
         subcommands: vec![],
     }
@@ -265,6 +298,27 @@ fn declaration_in<'a>(item: &'a AstNode<'a>) -> Option<(String, String)> {
     }
     let help = rest.trim_start().strip_prefix(':')?;
     Some((declaration, help.trim().to_string()))
+}
+
+/// The inline content of a list item's first paragraph, in the terms
+/// dependencies are read in.
+fn inlines_of<'a>(item: &'a AstNode<'a>) -> Vec<Inline> {
+    let Some(paragraph) = item.first_child() else {
+        return vec![];
+    };
+    if !matches!(paragraph.data.borrow().value, NodeValue::Paragraph) {
+        return vec![];
+    }
+    paragraph
+        .children()
+        .map(|inline| match &inline.data.borrow().value {
+            NodeValue::Text(text) => Inline::Text(text.to_string()),
+            NodeValue::SoftBreak | NodeValue::LineBreak => Inline::Text(" ".to_string()),
+            NodeValue::Link(link) => Inline::Link(link.url.clone()),
+            NodeValue::Code(code) => Inline::Code(code.literal.clone()),
+            _ => Inline::Other,
+        })
+        .collect()
 }
 
 /// The plain text of a heading or paragraph, with any formatting (links,

@@ -9,6 +9,21 @@ The release workflow uses each version's section as its GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Dependencies. A list item under a command starting with `Depends on:` links
+  to commands to run first: `- Depends on: [Build](#build), [Test](#test)`.
+  Inline code after a link gives that command arguments, and braces pass on
+  the command's own: `` [Build](#build) `{--release}` ``. Dependencies run in
+  order, each at most once, are all checked before anything runs, and are
+  listed in `--help`.
+
+### Changed
+
+- A list item under a command that starts with `Depends on:` is read as
+  dependencies, and is an error if it can't be. Other list items are still
+  ignored.
+
 ## [0.8.0] - 2026-12-08
 
 ### Added

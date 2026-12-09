@@ -284,6 +284,27 @@ Values are checked before the script runs and are never changed. Once a
 command declares arguments, anything else on the command line is an error;
 put extra arguments after `--` to pass them through.
 
+### Dependencies
+
+A command can run other commands first. Add a list item starting with
+`Depends on:` and link to their headings, with any arguments in inline code
+after each link:
+
+````markdown
+## Deploy
+
+- Depends on: [Build](#build) `{--release}`, [Test](#test)
+- `--release`: build with optimisations
+
+```bash
+./deploy.sh
+```
+````
+
+Dependencies run in order, each at most once, and a failure stops the rest.
+Braces pass on the command's own arguments: `{env}` is a value, `{files...}`
+all of a list, and `{--release}` an option or flag in the form it was given.
+
 ## Changelog
 
 See [CHANGELOG.md](./CHANGELOG.md) for what changed in each release.
