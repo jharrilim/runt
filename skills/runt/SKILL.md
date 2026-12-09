@@ -113,6 +113,10 @@ To make a command run others first, add a list item starting with `Depends on:` 
 - **Running.** In listed order, each dependency's own dependencies first. Each command with the same arguments runs once. Everything is checked before anything runs, and the first failure stops the rest with its exit status. Nothing is skipped as up to date.
 - **Rules.** Only commands with code can be dependencies or have them. A loop is an error.
 
+### Interactive mode
+
+In a terminal, bare `runt` shows a list of commands to pick from, and a command missing required arguments asks for them. runt only does this when stdin, stdout and stderr are all terminals, so commands you run through a shell never wait on a question: they print help or a usage error, as described below. Always give a command's arguments in full.
+
 ### Agents and MCP
 
 `runt --mcp` serves the Runtfile's commands as MCP tools. If tools from a `runt` MCP server are available, use them to run the project's commands rather than the shell: they take typed inputs and return the output and exit status.

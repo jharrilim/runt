@@ -91,10 +91,11 @@ runt exits with whatever your script exits with, so it can be used in other scri
 | -------------- | ----------------------------------------------------------------------- |
 | the script's   | The command ran. This is its own exit status.                           |
 | `1`            | runt couldn't go ahead: no Runtfile, or one it couldn't read or parse.  |
-| `2`            | The command line was wrong, or a command was needed and none was given. |
+| `2`            | The command line was wrong, or a command was needed and none was given. Outside a terminal only; in one, runt asks instead. |
 | `126`          | The interpreter for a code block isn't executable.                      |
 | `127`          | The interpreter for a code block isn't installed.                       |
 | `128 + signal` | A signal ended the script. Ctrl-C gives `130`.                          |
+| `130`          | You cancelled [interactive mode](../interactive/) before anything ran.   |
 
 ## Colour
 

@@ -9,6 +9,20 @@ The release workflow uses each version's section as its GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Interactive mode. In a terminal, bare `runt` shows the commands as a list
+  to pick from, then asks for each declared argument in a way that fits it:
+  a list for choices, yes or no for flags, values checked as you type. It
+  shows the command line before running it, and lets you change any answer.
+  A group, such as `runt db`, lists its own commands.
+
+### Changed
+
+- In a terminal, a command missing a required argument asks for it instead
+  of failing, and bare `runt` opens the list instead of printing help. In
+  scripts, CI and pipes, nothing changes.
+
 ## [0.10.0] - 2026-12-09
 
 ### Added

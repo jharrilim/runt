@@ -16,6 +16,7 @@ export const DOCS = [
   { title: 'Arguments', path: '/docs/arguments/' },
   { title: 'Dependencies', path: '/docs/dependencies/' },
   { title: 'Running runt', path: '/docs/running/' },
+  { title: 'Interactive mode', path: '/docs/interactive/' },
   { title: 'MCP server', path: '/docs/mcp/' },
   { title: 'Agent skill', path: '/docs/skill/' },
 ];

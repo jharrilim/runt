@@ -305,6 +305,14 @@ Dependencies run in order, each at most once, and a failure stops the rest.
 Braces pass on the command's own arguments: `{env}` is a value, `{files...}`
 all of a list, and `{--release}` an option or flag in the form it was given.
 
+## Interactive mode
+
+Run `runt` on its own in a terminal to pick a command from a list. runt then
+asks for each of its declared arguments, shows you the command line, and
+runs it. Leave out a required argument, as in `runt deploy`, and runt asks
+for it instead of failing. Outside a terminal, as in scripts and CI, runt
+never asks anything.
+
 ## Agents
 
 runt can serve your Runtfile's commands to coding agents as tools, over

@@ -4,6 +4,7 @@ use runt::compile::{
 };
 use runt::completions::{self, COMPLETE_COMMAND, SHELLS};
 use runt::deps;
+use runt::interactive::{self, Outcome};
 use runt::eval::{self, SpawnFailure};
 use runt::locate::{self, Location};
 use runt::mcp;
@@ -104,7 +105,7 @@ fn leading_option(args: &mut Vec<String>, name: &str) -> Result<Option<String>> 
     Ok(None)
 }
 
-fn run(location: &Location, args: Vec<String>) -> Result<ExitCode> {
+fn run(location: &Location, mut args: Vec<String>) -> Result<ExitCode> {
     let source = fs::read_to_string(&location.file)
         .with_context(|| format!("Couldn't read the Runtfile `{}`", location.file.display()))?;
     let runtfile = parse(&source)?;
@@ -112,6 +113,21 @@ fn run(location: &Location, args: Vec<String>) -> Result<ExitCode> {
     // Dependencies with fixed arguments are checked whatever is run, like
     // the rest of the Runtfile.
     deps::check_literal(&runtfile, &cli)?;
+
+    // From a terminal, a missing command or required argument is asked for
+    // instead of being an error.
+    if interactive::available() {
+        match interactive::complete(&runtfile, &cli, &args)? {
+            Outcome::Unchanged => {}
+            Outcome::Run(words) => {
+                let style = styles();
+                let literal = style.get_literal();
+                anstream::eprintln!("{literal}→ runt {}{literal:#}", deps::join_words(&words));
+                args = words;
+            }
+            Outcome::Cancelled => return Ok(ExitCode::from(130)),
+        }
+    }
     let matches = cli
         .clone()
         .get_matches_from(std::iter::once("runt".to_string()).chain(args.clone()));

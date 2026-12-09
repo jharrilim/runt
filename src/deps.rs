@@ -148,6 +148,26 @@ fn check_between(text: &str, deps: &[Dependency]) -> Result<(), String> {
 /// Braces refer to arguments, except inside single quotes; `{{` and `}}`
 /// are literal braces.
 pub fn split(text: &str) -> Result<Vec<Word>, String> {
+    split_words(text, true)
+}
+
+/// Splits a command line into words the way a shell would, with braces
+/// taken as they are.
+pub fn split_plain(text: &str) -> Result<Vec<String>, String> {
+    Ok(split_words(text, false)?
+        .into_iter()
+        .map(|word| {
+            word.into_iter()
+                .map(|piece| match piece {
+                    Piece::Text(text) => text,
+                    _ => unreachable!("no references without braces"),
+                })
+                .collect()
+        })
+        .collect())
+}
+
+fn split_words(text: &str, references: bool) -> Result<Vec<Word>, String> {
     #[derive(PartialEq)]
     enum Quote {
         None,
@@ -186,11 +206,11 @@ pub fn split(text: &str) -> Result<Vec<Word>, String> {
                 Some(next) => literal.push(next),
                 None => literal.push('\\'),
             },
-            (_, '{') if chars.peek() == Some(&'{') => {
+            (_, '{') if references && chars.peek() == Some(&'{') => {
                 chars.next();
                 literal.push('{');
             }
-            (_, '{') => {
+            (_, '{') if references => {
                 let mut reference = String::new();
                 loop {
                     match chars.next() {
@@ -208,11 +228,11 @@ pub fn split(text: &str) -> Result<Vec<Word>, String> {
                 }
                 word.push(reference_piece(&reference)?);
             }
-            (_, '}') if chars.peek() == Some(&'}') => {
+            (_, '}') if references && chars.peek() == Some(&'}') => {
                 chars.next();
                 literal.push('}');
             }
-            (_, '}') => {
+            (_, '}') if references => {
                 return Err("a `}` has no opening brace. Write `}}` for a literal brace".into());
             }
             (_, c) => literal.push(c),
@@ -565,4 +585,24 @@ fn invoke(
         );
     }
     Ok(invocation)
+}
+
+/// A command line as it could be typed into a shell, quoting the words
+/// that need it.
+pub fn join_words(words: &[String]) -> String {
+    words
+        .iter()
+        .map(|word| {
+            let plain = !word.is_empty()
+                && word
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "-_=./:,@+%".contains(c));
+            if plain {
+                word.clone()
+            } else {
+                format!("'{}'", word.replace('\'', r"'\''"))
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }

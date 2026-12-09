@@ -3,6 +3,7 @@ pub mod compile;
 pub mod completions;
 pub mod deps;
 pub mod eval;
+pub mod interactive;
 pub mod locate;
 pub mod mcp;
 pub mod parser;

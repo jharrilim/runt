@@ -458,7 +458,7 @@ fn run(loaded: &Loaded, command: &Command, arguments: &Map<String, Value>) -> Re
     let mut dropped = 0;
     let mut status = 0;
     for (step, interpreters) in plan.iter().zip(interpreters) {
-        transcript.push_str(&format!("$ runt {}\n", shell_words(&step.words)));
+        transcript.push_str(&format!("$ runt {}\n", deps::join_words(&step.words)));
         let output = tempfile::tempfile()?;
         let mut failed_to_start = None;
         for (block, interpreter) in step.invocation.command.blocks.iter().zip(interpreters) {
@@ -540,25 +540,6 @@ fn size(bytes: u64) -> String {
     } else {
         format!("{bytes} bytes")
     }
-}
-
-/// A command line as it could be typed, quoting words that need it.
-fn shell_words(words: &[String]) -> String {
-    words
-        .iter()
-        .map(|word| {
-            let plain = !word.is_empty()
-                && word
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || "-_=./:,@+%".contains(c));
-            if plain {
-                word.clone()
-            } else {
-                format!("'{}'", word.replace('\'', r"'\''"))
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
 }
 
 /// Turns a tool's inputs into what would be typed after `runt`.
