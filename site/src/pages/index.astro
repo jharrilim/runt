@@ -1,5 +1,4 @@
 ---
-import { Code } from 'astro:components';
 import Base from '../layouts/Base.astro';
 import Kitten from '../components/Kitten.astro';
 import { url } from '../nav';
@@ -96,22 +95,6 @@ const terminal: TermLine[] = [
   { kind: 'gap', parts: [] },
   { kind: 'out', parts: [["For more information, try '"], ["--help", "literal"], ["'."]], key: 'seed' },
 ];
-
-const perBlock = `## Report
-
-Build the weekly report
-
-\`\`\`python uv run python
-import pandas
-\`\`\``;
-
-const perFile = `---
-interpreters:
-  python: uv run python
-  typescript: npx tsx
----
-
-# My Project`;
 ---
 
 <Base>
@@ -178,54 +161,32 @@ interpreters:
     </section>
 
     <section class="how wrap">
-      <h2>It reads like a README because it is one</h2>
+      <h2>Features</h2>
       <div class="cards">
         <article>
-          <p class="glyph" aria-hidden="true">##</p>
-          <h3>Headings are commands</h3>
+          <p class="glyph" aria-hidden="true">&gt;_</p>
+          <h3><a href={url('/docs/commands/')}>A full CLI with subcommands</a></h3>
           <p>
-            Nest a heading under another to make a subcommand. <code>## Db</code> then
-            <code>### Seed</code> gives you <code>runt db seed</code>.
-          </p>
-        </article>
-        <article>
-          <p class="glyph" aria-hidden="true">¶</p>
-          <h3>Paragraphs are help</h3>
-          <p>
-            Whatever you write under a heading shows up in <code>--help</code>. The docs and the
-            tool can't drift apart, because they are the same file.
+            Nest headings to make subcommands, like <code>runt db seed</code>. Declare arguments in
+            a list and get <code>--help</code>, validation and shell completions with them.
           </p>
         </article>
         <article>
           <p class="glyph" aria-hidden="true">```</p>
-          <h3>Code blocks run</h3>
+          <h3><a href={url('/docs/interpreters/')}>First-class support for interpreters</a></h3>
           <p>
-            Bash, Python, JavaScript, Ruby and more out of the box. Arguments go straight to your
-            script, or list them under the heading to have them named and checked.
+            Bash, Python, JavaScript, Ruby and more work out of the box, and one command can mix
+            them. Point a language at any runner you like, such as <code>uv run python</code>.
           </p>
         </article>
-      </div>
-    </section>
-
-    <section class="runners wrap">
-      <div class="runners-text">
-        <h2>Any language, any runner</h2>
-        <p>
-          The language on a code block picks how it runs. Want <code>uv</code> instead of plain
-          Python? Name the command after the language for one block, or set it once for the whole
-          file. Highlighting on GitHub keeps working either way.
-        </p>
-        <a class="button quiet" href={url('/docs/interpreters/')}>How interpreters work</a>
-      </div>
-      <div class="runners-code">
-        <figure>
-          <figcaption>For one block</figcaption>
-          <Code code={perBlock} lang="md" theme="tokyo-night" />
-        </figure>
-        <figure>
-          <figcaption>For the whole file</figcaption>
-          <Code code={perFile} lang="md" theme="tokyo-night" />
-        </figure>
+        <article>
+          <p class="glyph" aria-hidden="true">##</p>
+          <h3><a href={url('/docs/')}>Familiar Markdown syntax</a></h3>
+          <p>
+            A Runtfile is an ordinary Markdown file. It renders on GitHub, reads like a README, and
+            the descriptions you write are the help text.
+          </p>
+        </article>
       </div>
     </section>
 
@@ -504,13 +465,11 @@ interpreters:
   /* ---------- sections ---------- */
 
   .how,
-  .runners,
   .closing {
     margin-top: clamp(4rem, 9vw, 7rem);
   }
 
   .how h2,
-  .runners h2,
   .closing h2 {
     font-size: clamp(1.7rem, 3.6vw, 2.3rem);
     margin: 0 0 1rem;
@@ -544,52 +503,48 @@ interpreters:
     font-size: 1.2rem;
   }
 
+  /* Each card is one link to its docs page. The link is the title, and it
+     is stretched over the whole card so anywhere on it can be clicked. */
+  .cards article {
+    position: relative;
+    transition:
+      transform 0.12s ease,
+      box-shadow 0.12s ease;
+  }
+
+  .cards article:hover,
+  .cards article:focus-within {
+    transform: translateY(-3px);
+    box-shadow: 0 0 0 2px var(--accent-fill);
+  }
+
+  .cards h3 a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .cards h3 a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 18px;
+  }
+
+  .cards h3 a:focus-visible {
+    outline: none;
+  }
+
   .cards p:last-child {
     margin: 0;
     color: var(--muted);
   }
 
-  .cards code,
-  .runners-text code {
+  .cards code {
     background: var(--accent-soft);
     color: var(--ink);
     padding: 0.1em 0.35em;
     border-radius: 6px;
     white-space: nowrap;
-  }
-
-  .runners {
-    display: grid;
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-    gap: 3rem;
-    align-items: center;
-  }
-
-  .runners-text p {
-    color: var(--muted);
-    margin: 0 0 1.5rem;
-  }
-
-  .runners-code {
-    display: grid;
-    gap: 1.25rem;
-  }
-
-  .runners-code figure {
-    margin: 0;
-  }
-
-  .runners-code figcaption {
-    margin-bottom: 0.4rem;
-    font-size: 0.82rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-
-  .runners-code :global(pre) {
-    margin: 0;
   }
 
   .closing {
@@ -603,7 +558,6 @@ interpreters:
 
   @media (max-width: 52rem) {
     .demo,
-    .runners,
     .cards {
       grid-template-columns: minmax(0, 1fr);
     }
@@ -615,10 +569,6 @@ interpreters:
 
     .term {
       margin-top: 6.5rem;
-    }
-
-    .runners {
-      gap: 1.75rem;
     }
   }
 </style>
