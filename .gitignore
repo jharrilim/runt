@@ -4,3 +4,6 @@
 # Local installs of the agent skill (npx skills add ./)
 /.claude/skills/
 /skills-lock.json
+
+# macOS folder metadata
+.DS_Store
